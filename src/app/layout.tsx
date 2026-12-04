@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./campusly.css";
 
 export const metadata: Metadata = {
-  title: "theBOOK — Your student life, together",
-  description: "A social home for student communities, ideas, and opportunities.",
+  title: "Campusly — Your people. Your place.",
+  description: "Meet students, share what you are making, and find your place in the campus community.",
 };
 
 export default function RootLayout({

@@ -3,7 +3,7 @@ export default function Loading() {
     <main className="global-loading" aria-busy="true">
       <div className="loading-frame">
         <header className="loading-masthead" aria-hidden="true">
-          <span className="loading-wordmark">theBOOK<span>.</span></span>
+          <span className="loading-wordmark">campusly<span>.</span></span>
           <span className="loading-placeholder loading-masthead-action" />
         </header>
         <section className="loading-heading" aria-hidden="true">

@@ -22,7 +22,7 @@ export default async function OnboardingPage() {
   return (
     <main className="auth-page">
       <header className="auth-header">
-        <Link className="wordmark" href="/">theBOOK<span>.</span></Link>
+        <Link className="wordmark" href="/">campusly<span>.</span></Link>
         <span className="step-count">PROFILE SETUP&nbsp; / &nbsp;01</span>
       </header>
       <section className="auth-panel onboarding-panel">

@@ -22,7 +22,7 @@ export default async function NotificationsPage() {
       <header className="feed-header notification-header">
         <div>
           <p className="eyebrow"><span className="eyebrow-mark" /> YOUR COMMUNITY</p>
-          <h1>A little<br /><em>news.</em></h1>
+          <h1>Your recent<br /><em>activity.</em></h1>
         </div>
         <span className="feed-edition">ACTIVITY<br />JUST FOR YOU</span>
       </header>

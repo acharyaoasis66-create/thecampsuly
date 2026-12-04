@@ -53,7 +53,7 @@ export default async function ProfilePage({
     <>
       <div className="context-note">
         <p className="eyebrow">{profile.is_public ? "OPEN PROFILE" : "PRIVATE PROFILE"}</p>
-        <h2>{profile.institution_name || "A student on theBOOK"}</h2>
+        <h2>{profile.institution_name || "A student on Campusly"}</h2>
         <p>{profile.course || "Curious about what they’re learning and making."}</p>
       </div>
       {profile.interests.length > 0 && (
@@ -111,7 +111,7 @@ export default async function ProfilePage({
           <section className="profile-connections">
             <div className="profile-section-heading">
               <div><p className="eyebrow">THE PEOPLE AROUND THEM</p><h2>{connectionType === "followers" ? "Followers" : "Following"}</h2></div>
-              <Link href={`/profile/${profile.username}`}>Back to notes</Link>
+              <Link href={`/profile/${profile.username}`}>Back to posts</Link>
             </div>
             {connectionsResult.data.length > 0 ? connectionsResult.data.map((connection) => (
               <Link className="student-result" href={`/profile/${connection.username}`} key={connection.id}>
@@ -123,7 +123,7 @@ export default async function ProfilePage({
           </section>
         ) : (
           <>
-            <div className="profile-divider"><span>THEIR NOTES</span><span>{posts.length} SHOWN</span></div>
+            <div className="profile-divider"><span>POSTS</span><span>{posts.length} SHOWN</span></div>
             <FeedList
               key={`${profile.id}:${posts.map((post) => post.id).join(",")}`}
               initialPosts={posts}

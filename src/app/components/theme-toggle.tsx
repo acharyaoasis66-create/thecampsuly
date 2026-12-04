@@ -9,7 +9,8 @@ export interface ThemeToggleProps {
 
 export function ThemeToggle({ className = "theme-toggle" }: ThemeToggleProps) {
   useEffect(() => {
-    const savedTheme = window.localStorage.getItem("thebook-theme");
+    const savedTheme = window.localStorage.getItem("campusly-theme")
+      ?? window.localStorage.getItem("thebook-theme");
     const dark = savedTheme
       ? savedTheme === "dark"
       : window.matchMedia("(prefers-color-scheme: dark)").matches;
@@ -20,7 +21,7 @@ export function ThemeToggle({ className = "theme-toggle" }: ThemeToggleProps) {
     const isDark = document.documentElement.dataset.theme === "dark";
     const theme = isDark ? "light" : "dark";
     document.documentElement.dataset.theme = theme;
-    window.localStorage.setItem("thebook-theme", theme);
+    window.localStorage.setItem("campusly-theme", theme);
   }
 
   return (

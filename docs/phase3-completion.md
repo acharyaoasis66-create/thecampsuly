@@ -70,7 +70,7 @@
 - `/messages/[id]`
 - Realtime thread client: `src/app/components/messages-thread.tsx`.
 - Server actions are in `src/app/ecosystem-actions.ts`.
-- Shared Campus Gazette styling for ecosystem surfaces was added to `src/app/globals.css`.
+- Shared ecosystem styling was originally added to `src/app/globals.css`; the former Campus Gazette treatment has since been replaced by the current Campusly system in `src/app/campusly.css`.
 
 ## Verified
 

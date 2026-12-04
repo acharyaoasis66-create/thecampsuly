@@ -6,7 +6,7 @@
 - A Next.js proxy refreshes Supabase Auth cookies; server components use `getUser()` for trusted identity checks.
 - Supabase Auth and Postgres access use the public publishable key (legacy anon key supported). Authorization is enforced by Postgres RLS; no service-role key is used by the app.
 - `/`, `/login`, `/signup`, `/onboarding`, `/home`, and `/profile/[username]` are the foundation routes.
-- Figma MCP is not connected in this workspace. The design source of truth is [design-system.md](./design-system.md).
+- The former Figma/Stitch direction is retired. The current design source of truth is the [Campusly design system](../DESIGN.md).
 
 ## Social experience
 

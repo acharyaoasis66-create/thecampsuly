@@ -2,6 +2,12 @@
 
 Date: 2026-12-02
 
+## Deployed public-route sample (2026-12-04)
+
+The public landing page at `https://the-campusly.vercel.app/` was inspected in a browser. One sample reported DOMContentLoaded at 1,782 ms, load at 1,792 ms, 16 resource entries, and 173,656 transferred bytes at an 876 × 426 viewport. Largest Contentful Paint was not available from the browser's buffered entries. Treat this as a single navigation sample, not a Lighthouse run or a production performance baseline.
+
+No authenticated test account was available, so deployed timings for feeds, Following/Campus, Notifications, Messages, and Profile were not measured. The local development samples below are historical and are not comparable to this deployed public-page sample. See [framework-evaluation.md](./framework-evaluation.md) for the architecture decision and measurement limits.
+
 ## Baseline and method
 
 Measurements were captured in the authenticated local Next.js development app at `http://localhost:3000`, after the audio-calling rollback and before performance changes. This is a single-browser diagnostic, not a production benchmark. Hot reload, browser cache, Supabase network variation, and development-mode rendering affect the results.

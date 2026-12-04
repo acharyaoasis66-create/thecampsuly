@@ -166,7 +166,7 @@ export default async function CommunityDetailPage({ params }: CommunityDetailPro
             <button className="button button-dark" type="submit">Publish</button>
           </form>
           <section className="ecosystem-section">
-            <div className="ecosystem-section-heading"><h2>Community notes</h2><span>{posts?.length ?? 0}</span></div>
+            <div className="ecosystem-section-heading"><h2>Community posts</h2><span>{posts?.length ?? 0}</span></div>
             {posts.length === 0 ? (
               <p className="ecosystem-empty">No posts have been shared here yet.</p>
             ) : (

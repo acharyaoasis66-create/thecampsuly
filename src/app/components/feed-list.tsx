@@ -73,13 +73,13 @@ export function FeedList({
     try {
       const result = await loadMoreFeed(mode, nextOffset, authorId);
       if ("error" in result) {
-        setError(result.error ?? "Could not load more notes.");
+        setError(result.error ?? "Could not load more posts.");
       } else {
         setAdditionalPosts((current) => [...current, ...result.posts]);
         setNextOffset(result.nextOffset);
       }
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Could not load more notes.");
+      setError(loadError instanceof Error ? loadError.message : "Could not load more posts.");
     } finally {
       setLoading(false);
     }
@@ -141,7 +141,7 @@ export function FeedList({
       )}
       {loading && <><SkeletonPost /><SkeletonPost /></>}
       {nextOffset !== null && !loading && (
-        <button className="load-more-button" type="button" onClick={loadNextPage}>Load more notes</button>
+        <button className="load-more-button" type="button" onClick={loadNextPage}>Load more posts</button>
       )}
       <div className="feed-sentinel" ref={sentinelRef} aria-hidden="true" />
       {posts.length > 0 && nextOffset === null && <p className="feed-endmark">YOU’RE CAUGHT UP FOR NOW.</p>}

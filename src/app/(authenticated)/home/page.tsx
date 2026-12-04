@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { AppShell } from "@/app/components/app-shell";
+import { FeedModeTabs } from "@/app/components/feed-mode-tabs";
 import { FeedList } from "@/app/components/feed-list";
 import { getFeedPage, type FeedMode } from "@/lib/social/data";
 import { getAuthenticatedAppContext } from "@/lib/supabase/authenticated-app-context";
@@ -63,7 +64,7 @@ export default async function HomePage({
             {topicsResult.data.map((topic) => (
               <li key={topic.topic}>
                 <Link href={`/explore?topic=${encodeURIComponent(topic.topic)}`}>#{topic.topic}</Link>
-                <span>{topic.posts_count} notes</span>
+                <span>{topic.posts_count} posts</span>
               </li>
             ))}
           </ul>
@@ -83,11 +84,6 @@ export default async function HomePage({
       )}
     </>
   );
-  const editionDate = new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-  }).format(new Date());
-
   return (
     <AppShell profile={profile} active="home" context={context}>
       {profileStatus === "updated" && (
@@ -97,23 +93,12 @@ export default async function HomePage({
       )}
       <header className="feed-header">
         <div>
-          <p className="eyebrow"><span className="eyebrow-mark" /> THE STUDENT EDITION</p>
-          <h1>Today’s Edition</h1>
+          <p className="eyebrow"><span className="eyebrow-mark" /> YOUR CAMPUS, RIGHT NOW</p>
+          <h1>The Commons</h1>
         </div>
-        <span className="feed-edition">{editionDate}<br />{profile.institution_name || "YOUR CAMPUS"}</span>
+        <span className="feed-edition">A PLACE<br />TO FIND YOUR PEOPLE</span>
       </header>
-      <nav className="feed-tabs" aria-label="Feed selection">
-        {feedModes.map((feed) => (
-          <Link
-            className={`feed-tab${mode === feed.id ? " is-selected" : ""}`}
-            href={`/home?feed=${feed.id}`}
-            key={feed.id}
-            aria-current={mode === feed.id ? "page" : undefined}
-          >
-            {feed.label}
-          </Link>
-        ))}
-      </nav>
+      <FeedModeTabs mode={mode} />
       <FeedList
         key={`${mode}:${posts.map((post) => post.id).join(",")}`}
         initialPosts={posts}

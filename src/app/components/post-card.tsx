@@ -501,7 +501,7 @@ export function PostCard({
   async function sharePost() {
     const url = `${window.location.origin}/post/${post.id}`;
     try {
-      if (navigator.share) await navigator.share({ title: "A note on theBOOK", url });
+      if (navigator.share) await navigator.share({ title: "A post on Campusly", url });
       else {
         await navigator.clipboard.writeText(url);
         setFeedback("Post link copied.");

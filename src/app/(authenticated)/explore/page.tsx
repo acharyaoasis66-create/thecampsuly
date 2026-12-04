@@ -145,7 +145,7 @@ export default async function ExplorePage({
             {topicsResult.data.slice(0, 8).map((item) => (
               <li key={item.topic}>
                 <Link href={`/explore?topic=${encodeURIComponent(item.topic)}`}>#{item.topic}</Link>
-                <span>{item.posts_count} notes</span>
+                <span>{item.posts_count} posts</span>
               </li>
             ))}
           </ul>
@@ -168,15 +168,15 @@ export default async function ExplorePage({
   return (
     <AppShell profile={profile} active="explore" context={context}>
       <header className="explore-header">
-        <p className="eyebrow"><span className="eyebrow-mark" /> THE STUDENT INDEX</p>
-        <h1>Find your<br /><em>next thing.</em></h1>
+        <p className="eyebrow"><span className="eyebrow-mark" /> LOOK AROUND</p>
+        <h1>There&apos;s more<br /><em>out there.</em></h1>
         <form className="explore-search" action="/explore" role="search">
           <Search size={18} />
           <label className="visually-hidden" htmlFor="explore-query">Search students, posts and campuses</label>
           <input id="explore-query" name="q" maxLength={100} defaultValue={query} placeholder="Students, posts, campuses…" />
           <button type="submit">Search</button>
         </form>
-        {topic && <p className="explore-topic-heading">Notes tagged <strong>#{topic}</strong></p>}
+        {topic && <p className="explore-topic-heading">Posts tagged <strong>#{topic}</strong></p>}
       </header>
 
       {query ? (
@@ -196,7 +196,7 @@ export default async function ExplorePage({
           )}
           {postMatches.length > 0 && (
             <section className="explore-result-section">
-              <h3>Notes <span>{postMatches.length}</span></h3>
+              <h3>Posts <span>{postMatches.length}</span></h3>
               {postMatches.map((post) => {
                 const author = authorById.get(post.author_id);
                 if (!author) return null;
@@ -227,7 +227,7 @@ export default async function ExplorePage({
       ) : topic ? (
         <div className="explore-results">
           <section className="explore-result-section">
-            <h3>Recent notes <span>{displayedPosts.length}</span></h3>
+            <h3>Recent posts <span>{displayedPosts.length}</span></h3>
             {displayedPosts.map((post) => {
               const author = authorById.get(post.author_id);
               if (!author) return null;
@@ -238,7 +238,7 @@ export default async function ExplorePage({
                 </Link>
               );
             })}
-            {displayedPosts.length === 0 && <p className="explore-empty">No visible notes use this topic yet.</p>}
+            {displayedPosts.length === 0 && <p className="explore-empty">No visible posts use this topic yet.</p>}
           </section>
         </div>
       ) : (
@@ -259,7 +259,7 @@ export default async function ExplorePage({
               <div className="topic-chip-list">
                 {topicsResult.data.slice(5).map((item) => (
                   <Link className="topic-chip" href={`/explore?topic=${encodeURIComponent(item.topic)}`} key={item.topic}>
-                    <strong>#{item.topic}</strong><small>{item.posts_count} notes this week</small>
+                    <strong>#{item.topic}</strong><small>{item.posts_count} posts this week</small>
                   </Link>
                 ))}
               </div>

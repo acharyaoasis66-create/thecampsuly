@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import {
   Compass,
   GraduationCap,
@@ -62,6 +62,21 @@ function getActivePage(pathname: string, username: string): ActivePage {
   return null;
 }
 
+function getNavigationLabel(pathname: string) {
+  const section = pathname.split("/").filter(Boolean)[0];
+  return ({
+    home: "Home",
+    explore: "Explore",
+    communities: "Communities",
+    study: "Study",
+    opportunities: "Opportunities",
+    messages: "Messages",
+    notifications: "Notifications",
+    profile: "Profile",
+    post: "Post",
+  } as Record<string, string>)[section ?? ""] ?? "page";
+}
+
 export function AppShell({
   profile,
   children,
@@ -70,6 +85,7 @@ export function AppShell({
   const nestedOutlet = useContext(ShellOutletContext);
   const pathname = usePathname();
   const [contextEntry, setContextEntry] = useState<ShellContextEntry | null>(null);
+  const [pendingRoute, setPendingRoute] = useState<{ href: string; label: string } | null>(null);
   const outlet = useMemo<ShellOutlet>(() => ({
     register(node, route) {
       if (!node) return () => undefined;
@@ -80,6 +96,27 @@ export function AppShell({
   }), []);
   const active = getActivePage(pathname, profile.username);
   const activeContext = contextEntry?.pathname === pathname ? contextEntry.node : null;
+  const activePendingRoute = pendingRoute?.href === pathname ? null : pendingRoute;
+  const pendingActive = activePendingRoute ? getActivePage(activePendingRoute.href, profile.username) : null;
+  const visibleActive = pendingActive ?? active;
+  const handleNavigation = (event: ReactMouseEvent<HTMLElement>) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!(event.target instanceof Element)) return;
+    const anchor = event.target.closest("a[href]");
+    if (!(anchor instanceof HTMLAnchorElement) || anchor.target || anchor.hasAttribute("download")) return;
+    const destination = new URL(anchor.href);
+    if (destination.origin !== window.location.origin || destination.pathname === pathname) return;
+    setPendingRoute({
+      href: destination.pathname,
+      label: getNavigationLabel(destination.pathname),
+    });
+  };
+
+  useEffect(() => {
+    if (!activePendingRoute) return;
+    const timeout = window.setTimeout(() => setPendingRoute(null), 8000);
+    return () => window.clearTimeout(timeout);
+  }, [activePendingRoute]);
 
   useEffect(() => {
     if (!nestedOutlet) return;
@@ -101,17 +138,21 @@ export function AppShell({
 
   return (
     <ShellOutletContext.Provider value={outlet}>
-      <main className="app-shell">
+      <main
+        className="app-shell"
+        data-navigating={activePendingRoute ? "true" : undefined}
+        onClickCapture={handleNavigation}
+      >
         <aside className="app-rail">
-          <Link className="wordmark" href="/">theBOOK<span>.</span></Link>
-          <p className="rail-caption">YOUR STUDENT WORLD</p>
+          <Link className="wordmark" href="/" aria-label="Campusly home">campusly<span>.</span></Link>
+          <p className="rail-caption">YOUR CAMPUS, TOGETHER</p>
           <nav className="app-navigation" aria-label="Main navigation">
             {actualItems.map(({ label, href, icon: Icon, key }) => (
               <Link
-                className={`nav-item${active === key ? " nav-active" : ""}`}
+                className={`nav-item${visibleActive === key ? " nav-active" : ""}${pendingActive === key ? " nav-pending" : ""}`}
                 href={href}
                 key={label}
-                aria-current={active === key ? "page" : undefined}
+                aria-current={visibleActive === key ? "page" : undefined}
               >
                 <Icon size={18} strokeWidth={1.8} /><span>{label}</span>
               </Link>
@@ -149,22 +190,27 @@ export function AppShell({
         </section>
         <aside className="context-rail">{activeContext}</aside>
         <nav className="mobile-navigation" aria-label="Mobile navigation">
-          <Link className={`mobile-nav-item${active === "home" ? " mobile-nav-active" : ""}`} href="/home" aria-current={active === "home" ? "page" : undefined}>
+          <Link className={`mobile-nav-item${visibleActive === "home" ? " mobile-nav-active" : ""}`} href="/home" aria-current={visibleActive === "home" ? "page" : undefined}>
             <Home size={18} /><span>Home</span>
           </Link>
-          <Link className={`mobile-nav-item${active === "explore" ? " mobile-nav-active" : ""}`} href="/explore" aria-current={active === "explore" ? "page" : undefined}>
+          <Link className={`mobile-nav-item${visibleActive === "explore" ? " mobile-nav-active" : ""}`} href="/explore" aria-current={visibleActive === "explore" ? "page" : undefined}>
             <Compass size={18} /><span>Explore</span>
           </Link>
-          <Link className={`mobile-nav-item${active === "study" ? " mobile-nav-active" : ""}`} href="/study" aria-current={active === "study" ? "page" : undefined}>
+          <Link className={`mobile-nav-item${visibleActive === "study" ? " mobile-nav-active" : ""}`} href="/study" aria-current={visibleActive === "study" ? "page" : undefined}>
             <GraduationCap size={18} /><span>Study</span>
           </Link>
-          <Link className={`mobile-nav-item${active === "opportunities" ? " mobile-nav-active" : ""}`} href="/opportunities" aria-current={active === "opportunities" ? "page" : undefined}>
+          <Link className={`mobile-nav-item${visibleActive === "opportunities" ? " mobile-nav-active" : ""}`} href="/opportunities" aria-current={visibleActive === "opportunities" ? "page" : undefined}>
             <BriefcaseBusiness size={18} /><span>Opportunities</span>
           </Link>
-          <Link className={`mobile-nav-item${active === "profile" ? " mobile-nav-active" : ""}`} href={`/profile/${profile.username}`} aria-current={active === "profile" ? "page" : undefined}>
+          <Link className={`mobile-nav-item${visibleActive === "profile" ? " mobile-nav-active" : ""}`} href={`/profile/${profile.username}`} aria-current={visibleActive === "profile" ? "page" : undefined}>
             <UserRound size={18} /><span>Profile</span>
           </Link>
         </nav>
+        {activePendingRoute && (
+          <div className="navigation-feedback" role="status" aria-live="polite">
+            Opening {activePendingRoute.label}
+          </div>
+        )}
       </main>
     </ShellOutletContext.Provider>
   );

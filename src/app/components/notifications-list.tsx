@@ -63,9 +63,9 @@ export function NotificationsList({
   if (notifications.length === 0) {
     return (
       <section className="notification-empty">
-        <p className="empty-number">01<span> / A LITTLE QUIET</span></p>
-        <h2>Nothing to catch up on.</h2>
-        <p>When students follow, react, reply, or mention you, you’ll find it here.</p>
+        <p className="empty-number">YOUR COMMUNITY</p>
+        <h2>You&apos;re all caught up.</h2>
+        <p>When someone follows, reacts, replies, or mentions you, you&apos;ll find it here.</p>
         <Link className="text-link" href="/explore">Find your people <ArrowUpRight size={14} /></Link>
       </section>
     );
@@ -94,7 +94,7 @@ export function NotificationsList({
             {actor ? <Avatar name={actor.full_name} src={actor.avatar_url} /> : <Avatar name="Student" src={null} />}
             <span className="notification-copy">
               <span><strong>{actor?.full_name ?? "A student"}</strong> {descriptions[notification.notification_type] ?? "shared an update"}</span>
-              <small>{dateLabel(notification.created_at)}{notification.post_id ? " · View note" : ""}</small>
+              <small>{dateLabel(notification.created_at)}{notification.post_id ? " · View post" : ""}</small>
             </span>
             {!notification.is_read && <span className="notification-dot" aria-label="Unread" />}
           </Link>

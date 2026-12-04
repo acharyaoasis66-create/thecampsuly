@@ -12,8 +12,8 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   return (
     <main className="auth-page">
       <header className="auth-header">
-        <Link className="wordmark" href="/">theBOOK<span>.</span></Link>
-        <Link className="auth-back" href="/"><ArrowLeft size={15} /> Back to the front page</Link>
+        <Link className="wordmark" href="/">campusly<span>.</span></Link>
+        <Link className="auth-back" href="/"><ArrowLeft size={15} /> Back to Campusly</Link>
       </header>
       <section className="auth-panel">
         <p className="eyebrow"><span className="eyebrow-mark" /> {mode === "login" ? "Welcome back" : "Your next chapter starts here"}</p>

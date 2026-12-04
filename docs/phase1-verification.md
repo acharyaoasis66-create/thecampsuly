@@ -40,7 +40,7 @@
 - SMTP is not configured and email confirmation is required (`mailer_autoconfirm` is off). Configure an email provider in Supabase Auth before testing a new signup or email-confirmation flow.
 - Enable leaked-password protection in Supabase Auth settings: [Supabase password strength and leaked-password protection](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection).
 - Google OAuth remains disabled and is not part of this verification.
-- Figma integration is unavailable; the documented [design system](./design-system.md) remains the design source of truth.
+- The former Figma/Stitch direction is retired; the [new Campusly design system](../DESIGN.md) is the current source of truth.
 
 ## Outstanding bugs and verification gaps
 
