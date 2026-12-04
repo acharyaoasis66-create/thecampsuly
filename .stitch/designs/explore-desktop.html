@@ -1,0 +1,444 @@
+﻿<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Explore — TheBOOK Campus Gazette</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="87d6f18af02050e0===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'vermilion': '#D94A36',
+        'light-primary': '#AD2B1B',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#D94A36',
+        'light-on-primary-container': '#101010',
+        'light-secondary': '#536348',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#D6E8C5',
+        'light-on-secondary-container': '#26341D',
+        'light-tertiary': '#406072',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#C6E7FD',
+        'light-on-tertiary-container': '#113445',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F7F4ED',
+        'light-on-background': '#24231F',
+        'light-surface': '#F7F4ED',
+        'light-surface-dim': '#E8E3D8',
+        'light-surface-bright': '#FDFBF7',
+        'light-surface-container-lowest': '#FDFBF7',
+        'light-surface-container-low': '#F1EDE4',
+        'light-surface-container': '#EAE5DA',
+        'light-surface-container-high': '#E2DDD1',
+        'light-surface-container-highest': '#D8D3C6',
+        'light-on-surface': '#24231F',
+        'light-surface-variant': '#E6E0D4',
+        'light-on-surface-variant': '#56544C',
+        'light-outline': '#78756C',
+        'light-outline-variant': '#D4CEC2',
+        'light-inverse-surface': '#24231F',
+        'light-inverse-on-surface': '#F7F4ED',
+        'light-inverse-primary': '#FFB4A7',
+        'dark-primary': '#FFB4A7',
+        'dark-on-primary': '#680300',
+        'dark-primary-container': '#D94A36',
+        'dark-on-primary-container': '#101010',
+        'dark-secondary': '#BACCAB',
+        'dark-on-secondary': '#26341D',
+        'dark-secondary-container': '#3C4B31',
+        'dark-on-secondary-container': '#D6E8C5',
+        'dark-tertiary': '#AACBE1',
+        'dark-on-tertiary': '#113445',
+        'dark-tertiary-container': '#2A4B5C',
+        'dark-on-tertiary-container': '#E3F3FF',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#181714',
+        'dark-on-background': '#EDE9DF',
+        'dark-surface': '#181714',
+        'dark-surface-dim': '#12110E',
+        'dark-surface-bright': '#2F2E28',
+        'dark-surface-container-lowest': '#12110E',
+        'dark-surface-container-low': '#1F1E1A',
+        'dark-surface-container': '#262520',
+        'dark-surface-container-high': '#2F2E28',
+        'dark-surface-container-highest': '#3A3832',
+        'dark-on-surface': '#EDE9DF',
+        'dark-surface-variant': '#35332D',
+        'dark-on-surface-variant': '#B5B0A4',
+        'dark-outline': '#8C877C',
+        'dark-outline-variant': '#38362F',
+        'dark-inverse-surface': '#EDE9DF',
+        'dark-inverse-on-surface': '#24231F',
+        'dark-inverse-primary': '#AD2B1B',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '2px',
+        'DEFAULT': '4px',
+        'md': '6px',
+        'lg': '8px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Newsreader"', 'sans-serif'],
+        'headline': ['"Newsreader"', 'sans-serif'],
+        'title': ['"Lato"', 'sans-serif'],
+        'body': ['"Lato"', 'sans-serif'],
+        'label': ['"Lato"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['30px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '500' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '500' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['16px', { lineHeight: '25px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '700' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '700' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,400;0,700;1,400&amp;family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..600&amp;family=Spline+Sans+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased">
+
+  <div class="min-h-screen max-w-[1320px] mx-auto px-gutter-md lg:px-gutter-lg grid grid-cols-1 lg:grid-cols-[224px_minmax(0,1fr)] gap-gutter-xl items-start">
+
+    <!-- LEFT: Shared Navigation Rail (verbatim shell, Explore active) -->
+    <aside class="hidden lg:flex sticky top-0 min-h-screen py-gutter-lg flex-col justify-between">
+      <div class="flex flex-col gap-gutter-xl">
+        <a href="#top" class="flex flex-col gap-gutter-xs group">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="font-display text-headline-lg tracking-tight text-light-on-surface dark:text-dark-on-surface">THEBOOK</span>
+            <span class="w-2 h-2 rounded-full bg-vermilion inline-block" aria-hidden="true"></span>
+          </div>
+          <span class="font-mono text-mono-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Campus Gazette · Vol. IV</span>
+        </a>
+
+        <nav aria-label="Primary navigation" class="flex flex-col gap-gutter-xs">
+          <a href="#home" class="flex items-center gap-gutter-md px-gutter-sm py-gutter-sm rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]">newspaper</span>
+            <span>Home</span>
+          </a>
+          <a href="#explore" aria-current="page" class="flex items-center gap-gutter-md px-gutter-sm py-gutter-sm rounded text-light-primary dark:text-dark-primary bg-light-surface-container-low dark:bg-dark-surface-container-low font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: &#39;FILL&#39; 1;">explore</span>
+            <span>Explore</span>
+          </a>
+          <a href="#communities" class="flex items-center gap-gutter-md px-gutter-sm py-gutter-sm rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]">groups</span>
+            <span>Communities</span>
+          </a>
+          <a href="#study" class="flex items-center gap-gutter-md px-gutter-sm py-gutter-sm rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]">menu_book</span>
+            <span>Study</span>
+          </a>
+          <a href="#opportunities" class="flex items-center gap-gutter-md px-gutter-sm py-gutter-sm rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]">work_outline</span>
+            <span>Opportunities</span>
+          </a>
+          <a href="#messages" class="flex items-center justify-between px-gutter-sm py-gutter-sm rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low font-label text-label-lg transition-colors duration-state-change">
+            <span class="flex items-center gap-gutter-md">
+              <span class="material-symbols-outlined text-[20px]">chat_bubble_outline</span>
+              <span>Messages</span>
+            </span>
+            <span class="font-mono text-mono-sm px-gutter-xs rounded bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface tabular-nums">3</span>
+          </a>
+          <a href="#notifications" class="flex items-center justify-between px-gutter-sm py-gutter-sm rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low font-label text-label-lg transition-colors duration-state-change">
+            <span class="flex items-center gap-gutter-md">
+              <span class="material-symbols-outlined text-[20px]">notifications</span>
+              <span>Notifications</span>
+            </span>
+            <span class="w-2 h-2 rounded-full bg-vermilion" aria-label="Unread notifications"></span>
+          </a>
+          <a href="#profile" class="flex items-center gap-gutter-md px-gutter-sm py-gutter-sm rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]">person</span>
+            <span>Profile</span>
+          </a>
+        </nav>
+
+        <!-- COMPONENT: button-with-icon -->
+        <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg transition-colors duration-state-change ease-state-change hover:opacity-90">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">edit_square</span>
+          <span data-design-text-token="label-lg">Write dispatch</span>
+        </button>
+      </div>
+
+      <div class="pt-gutter-lg border-t border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-gutter-sm">
+        <div class="flex items-center gap-gutter-sm min-w-0">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCBduFq-GPQ-871X5UhLKFOeFg7ISj4B9XzlYGSZ5ytkGdb0f6S01J7biMXDxIFcvV4cuIau8xYdU49kfSceVMkds8Biv_4k1oNAm9l2oG-AgKbva92mY280NovbzPnvfJufrbAyJPZ401GgfQV5d-JfPD6CeFoj-EiiMhFElGHOxCPVWx-DPchkRMLdF6IpMDD_JsGYCZnOKy7oDNWWdsRHJPB8LHMKhnCIsBHqt4KNNvA9_8qm8XSbIFs1-brLrg" alt="Maya Lin" class="w-8 h-8 rounded-full object-cover border border-light-outline-variant dark:border-dark-outline-variant shrink-0" data-stitch-original-src="9421ef4a9cd1617c===../../images/avatar_maya.jpg">
+          <div class="flex flex-col min-w-0">
+            <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface truncate">Maya Lin</span>
+            <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">@mayalin</span>
+          </div>
+        </div>
+        <button id="theme-toggle" type="button" aria-label="Toggle dark ink theme" class="inline-flex items-center justify-center w-8 h-8 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px]">contrast</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- MAIN: Editorial Discovery & Explore Canvas -->
+    <main class="min-h-screen lg:border-l border-light-outline-variant dark:border-dark-outline-variant lg:pl-gutter-xl py-gutter-lg flex flex-col gap-gutter-xl">
+
+      <!-- Masthead & Popular Topics -->
+      <header class="flex flex-col gap-gutter-md pb-gutter-lg border-b border-light-outline-variant dark:border-dark-outline-variant">
+        <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+          <div>
+            <span class="font-mono text-mono-sm uppercase text-light-primary dark:text-dark-primary">CAMPUS DISCOVERY</span>
+            <h1 class="font-display text-display-lg text-light-on-surface dark:text-dark-on-surface">Explore the Quad</h1>
+          </div>
+          <div class="relative w-full sm:w-72">
+            <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant dark:text-dark-on-surface-variant absolute left-gutter-md top-1/2 -translate-y-1/2 pointer-events-none">search</span>
+            <input type="search" aria-label="Search campus topics, labs, or students" placeholder="Search labs, zines, students..." class="w-full pl-10 pr-gutter-md py-gutter-sm rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant dark:placeholder:text-dark-on-surface-variant font-body text-body-md focus:border-light-primary dark:focus:border-dark-primary focus:ring-0">
+          </div>
+        </div>
+
+        <!-- Popular Topics Strip -->
+        <div class="flex flex-wrap items-center gap-gutter-sm">
+          <button type="button" aria-pressed="true" class="px-gutter-md py-gutter-xs rounded-full bg-light-inverse-surface dark:bg-dark-inverse-surface text-light-inverse-on-surface dark:text-dark-inverse-on-surface font-mono text-mono-sm whitespace-nowrap">
+            All Discoveries
+          </button>
+          <button type="button" class="px-gutter-md py-gutter-xs rounded-full border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface font-mono text-mono-sm whitespace-nowrap hover:border-light-outline">
+            CS &amp; Robotics
+          </button>
+          <button type="button" class="px-gutter-md py-gutter-xs rounded-full border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface font-mono text-mono-sm whitespace-nowrap hover:border-light-outline">
+            Architecture &amp; Print
+          </button>
+          <button type="button" class="px-gutter-md py-gutter-xs rounded-full border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface font-mono text-mono-sm whitespace-nowrap hover:border-light-outline">
+            35mm &amp; Ceramics
+          </button>
+          <button type="button" class="px-gutter-md py-gutter-xs rounded-full border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface font-mono text-mono-sm whitespace-nowrap hover:border-light-outline">
+            Academic Debates
+          </button>
+        </div>
+      </header>
+
+      <!-- SECTION 1: Asymmetric Lead Feature + Trending Discussions & Events -->
+      <section class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-gutter-xl pb-gutter-xl border-b border-light-outline-variant dark:border-dark-outline-variant items-start">
+
+        <!-- Lead Feature Story -->
+        <article class="flex flex-col gap-gutter-md">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrDuWNzfNI0fmSgjpfG7FFMJx1t_7kP4O26-GSwKwT6Lb7Knoi6ND3bu5LtsVgEc1-wik9NAriqhSL0_rfTeXoGHdKccoqZMZyC3LQ05IVfU8VDz2VLLUJ3Mr_8nctpPM9GnaYGEzuyYpdd1p2m7rU4vgRgulxM67IVNPZmUXXZiqQ26hLHmWG24rD7hU38egpsYHd0qgMzGjjvP4JGqUM1xeAIx2yBSxRuhMEqXrfO1Y13gL2xJi94neKTQhecS5dzZr2Z6BA" alt="Autonomous rover prototype on university engineering lab workbench" class="w-full aspect-[4/3] object-cover rounded-sm border border-light-outline-variant dark:border-dark-outline-variant" data-stitch-original-src="1a66a9c9e9c2d9c3===../../images/explore_robotics.jpg">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-mono-sm uppercase text-light-primary dark:text-dark-primary">FEATURED LAB · ROBOTICS CO-OP</span>
+            <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">1.4K READS</span>
+          </div>
+          <h2 class="font-display text-headline-lg text-light-on-surface dark:text-dark-on-surface text-balance">
+            How 14 undergrads built an autonomous campus compost rover from scrap parts
+          </h2>
+          <p class="font-body text-body-lg text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
+            Inside Mechanical Hall’s basement workshop, where a student team wired salvaged wheelchair motors and custom LiDAR to haul dining hall scraps every morning.
+          </p>
+          <div class="flex items-center gap-gutter-sm pt-gutter-xs">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrDeZr1LUQUsrQj8Wb449KWnNBBQQkJdxX7TNANpQKpIMgc9E0MCWvRwZH_xPG1RivjJ9pG4lDe6LRvvYWtFuDj1wZdBkOm1ISmGryyHwhASe46xm1ZjjJal7w4DMMGnegqUeDu-6O2b5o_HaEwcHPLf4ummOMcEIkS0FtP5X3COkp6o_y5ru-DKCwL2Thwuvks_DjaxQNB-wvxfgdp74MwPBzFVQnSn5Wede7lBFjYNuRgSsFIlQs37vRcNaccYiw" alt="Dev Patel" class="w-7 h-7 rounded-full object-cover border border-light-outline-variant dark:border-dark-outline-variant" data-stitch-original-src="17ddc837cbe0ee60===../../images/avatar_dev.jpg">
+            <span class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface">BY DEV PATEL &amp; MARCUS OKAFOR · 5 MIN READ</span>
+          </div>
+        </article>
+
+        <!-- Right Stack: Trending Discussions + Upcoming Events -->
+        <div class="flex flex-col gap-gutter-xl lg:border-l border-light-outline-variant dark:border-dark-outline-variant lg:pl-gutter-xl">
+
+          <div class="flex flex-col">
+            <h2 class="font-mono text-mono-sm uppercase text-light-on-surface dark:text-dark-on-surface pb-gutter-sm border-b border-light-outline-variant dark:border-dark-outline-variant">
+              Trending Discussions
+            </h2>
+            <a href="#d1" class="py-gutter-md border-b border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low px-gutter-sm -mx-gutter-sm rounded-sm">
+              <div class="flex justify-between font-mono text-mono-sm mb-gutter-xs">
+                <span class="text-light-primary dark:text-dark-primary">SEMINAR DEBATE</span>
+                <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">112 REPLIES</span>
+              </div>
+              <h3 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Should pass/fail grading apply to studio electives?</h3>
+            </a>
+            <a href="#d2" class="py-gutter-md border-b border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low px-gutter-sm -mx-gutter-sm rounded-sm">
+              <div class="flex justify-between font-mono text-mono-sm mb-gutter-xs">
+                <span class="text-light-secondary dark:text-dark-secondary">OPEN SOURCE</span>
+                <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">68 REPLIES</span>
+              </div>
+              <h3 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Sharing our course-planner Chrome extension dataset</h3>
+            </a>
+            <a href="#d3" class="py-gutter-md border-b border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low px-gutter-sm -mx-gutter-sm rounded-sm">
+              <div class="flex justify-between font-mono text-mono-sm mb-gutter-xs">
+                <span class="text-light-tertiary dark:text-dark-tertiary">CAMPUS LIFE</span>
+                <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">45 REPLIES</span>
+              </div>
+              <h3 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Best late-night espresso within 10 minutes of North Quad</h3>
+            </a>
+          </div>
+
+          <div class="bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-sm p-gutter-md flex flex-col gap-gutter-md">
+            <h2 class="font-mono text-mono-sm uppercase text-light-primary dark:text-dark-primary">Upcoming Campus Events</h2>
+            <div class="flex items-baseline gap-gutter-md">
+              <span class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface tabular-nums shrink-0">DEC 04</span>
+              <div class="flex flex-col">
+                <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Winter Zine &amp; Print Fair</span>
+                <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">4:00 PM · Old Union</span>
+              </div>
+            </div>
+            <div class="flex items-baseline gap-gutter-md">
+              <span class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface tabular-nums shrink-0">DEC 06</span>
+              <div class="flex flex-col">
+                <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Civic Tech Weekend</span>
+                <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">9:00 AM · Engineering Quad</span>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- SECTION 2: Photography & Creative Work (Asymmetric Editorial Spread) -->
+      <section class="flex flex-col gap-gutter-md pb-gutter-xl border-b border-light-outline-variant dark:border-dark-outline-variant">
+        <div class="flex items-center justify-between">
+          <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">Photography &amp; Studio Work</h2>
+          <span class="font-mono text-mono-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">CURATED WEEKLY</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-start">
+          <article class="flex flex-col gap-gutter-sm">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrByev0JBHgm_WEHuzzGqF4Cgutz3mDggPCFvnPjqUrKNBph1dxXvS1Yrq9CFYIq76Ns05tFWIK81E0-EG3hRkHwgGNNgBs7yuUE4tRFnQcsgK58Ig6IU1R4MrjXqi5Zvg_qvBKfiz500i_uY6G8jhYj9CUraPet7E7PN4yr-2nNUC-jBZHEniQmQAcpsN0lkRwAkkrVkFJwGdRBGxRCOg2sxlV15BFLa7DHPIKg9xWNEDVdvEBaLfWgeiuIy27nyzRsabQH4w" alt="Handmade stoneware ceramics drying in campus studio" class="w-full aspect-[3/4] object-cover rounded-sm border border-light-outline-variant dark:border-dark-outline-variant" data-stitch-original-src="784be7de2f895483===../../images/explore_ceramics.jpg">
+            <span class="font-mono text-mono-sm uppercase text-light-secondary dark:text-dark-secondary">CERAMICS GUILD</span>
+            <h3 class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface">Wood-ash glaze tests from Kiln #2</h3>
+            <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">@sofiac · FINE ARTS ’27</span>
+          </article>
+
+          <article class="flex flex-col gap-gutter-sm">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrAdyMtLUoZtk5uUSCBE5yxOcfpSyG5hozD1aVF3q4GZKDT8cWI-ncsZY28Vsi1gb4gBvv8ycJ79j_uAp4kY-AgQ_ZygQsg7vuGHYxX_2koTU_NMdPxjbheqHBDXjk70f3RkW2MUWZb12gk7vI6M2v9AacqtJT5G3_Hsi_Hz-eS2BkCrp7nazIdT2cAXQ4PH0h0wG8We-BJrppB8NqHlhrn6CshkqPtDLn13uciNHWrDRbemUepRiS0KuTRHQqo-otQ" alt="Risograph printed student architecture zine" class="w-full aspect-[4/3] object-cover rounded-sm border border-light-outline-variant dark:border-dark-outline-variant" data-stitch-original-src="504f7a245b050070===../../images/project_zine.jpg">
+            <span class="font-mono text-mono-sm uppercase text-light-primary dark:text-dark-primary">RISOGRAPH</span>
+            <h3 class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface">Edges of Campus: Issue 04</h3>
+            <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">@mayalin · ARCHITECTURE ’26</span>
+          </article>
+
+          <article class="flex flex-col gap-gutter-sm">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrC1ODo4jBJ0c2g_stC_Vr5xD2DSVNeSQiBKlumaqTi7vpcS3j1CxQIdaEKUOUNeSAimRDjeJsLnOHhZh4LmF4fJKM57OL-_u7LecxevkyOlCIiROi4nnFdK_rOCoK5a5B9HSREJm3YKtEhBQe8mlvnUTJWV4dZlzALZZUeXII0V4HwNZl_J6i9ffTJgAlMWfN9OZT4-tKaMfLTDDE6oiKSGa1EU_uPZa34Invx9Dj_z9CIQ6YfmedQMYtEMl3PoZLeeByy5" alt="LoopWatch transit tracker laptop on library desk" class="w-full aspect-[4/3] object-cover rounded-sm border border-light-outline-variant dark:border-dark-outline-variant" data-stitch-original-src="c3a3b0782cbad2d8===../../images/post_cs_project.jpg">
+            <span class="font-mono text-mono-sm uppercase text-light-tertiary dark:text-dark-tertiary">PROJECT SHOWCASE</span>
+            <h3 class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface">LoopWatch: Open-source campus transit</h3>
+            <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">@devpatel · CS ’27</span>
+          </article>
+        </div>
+      </section>
+
+      <!-- SECTION 3: Recommended Students -->
+      <section class="flex flex-col gap-gutter-md pb-gutter-lg">
+        <div class="flex items-center justify-between">
+          <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">Students to Follow</h2>
+          <span class="font-mono text-mono-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">ACROSS DEPARTMENTS</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
+          <article class="h-full bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-sm p-gutter-md flex flex-col justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrAp_QcClGufwxgQfnVtiv0PSOT0EVAAZcIQJ8ZvuAldSGKoxy5jRRHD-kKJWlLsdt3WGK4HndQsuZYLqXsJOy9pZsiByb11KFfzY1z0FsmltOJyBJmycn7Tcyh5D8X5ISWqlkpir4l8VKksk1W6F8CBiYt51LugA_iXS8G25bSIvXKIq-ywvrj1oxaxAjr0jYRo4pDxRxU5Rqgy5SCsxGztd0z3pms2Yld5p5QBZtrK1kz0CqxOaGDj4ls08Vw5K-4G" alt="Priya Nair" class="w-10 h-10 rounded-full object-cover border border-light-outline-variant dark:border-dark-outline-variant" data-stitch-original-src="874b032d3a9548c9===../../images/avatar_priya.jpg">
+                <div class="flex flex-col min-w-0">
+                  <span class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface truncate">Priya Nair</span>
+                  <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">PHYSICS ’28</span>
+                </div>
+              </div>
+              <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Astrophysics undergrad &amp; observatory night-shift volunteer.</p>
+            </div>
+            <button type="button" class="w-full py-gutter-xs rounded border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md hover:border-light-primary dark:hover:border-dark-primary">Follow</button>
+          </article>
+
+          <article class="h-full bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-sm p-gutter-md flex flex-col justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrAOx207IQUEIrQbDeG9VBtqnRZti4hcKYmEjedpAAuqRlNzQ30C9vW5SnNoIYG7X5OZGZwan4PKSSsNRLqrLpfFgbFsM3bEXLI0astw6YZik-OXYCtPlBbZC3yFibaPter1HpCjHo1OJY3M3cdxSBW08U5oMKZUrNmgdsCItMyy2ebyvqZ94Kib6ZzA9dvqQ6tSXQ8VpQXiKj-JtvU_YHBZL6GId3cIiRuNEeERExGdZiyUr27lik8glGmLh2p_FzVL" alt="Samir Khoury" class="w-10 h-10 rounded-full object-cover border border-light-outline-variant dark:border-dark-outline-variant" data-stitch-original-src="86bcc366a84f8ca1===../../images/avatar_samir.jpg">
+                <div class="flex flex-col min-w-0">
+                  <span class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface truncate">Samir Khoury</span>
+                  <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">APPLIED MATH</span>
+                </div>
+              </div>
+              <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Grad TA posting clean PDE derivations &amp; study guides.</p>
+            </div>
+            <button type="button" class="w-full py-gutter-xs rounded border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md hover:border-light-primary dark:hover:border-dark-primary">Follow</button>
+          </article>
+
+          <article class="h-full bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-sm p-gutter-md flex flex-col justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrCpGvk6-mpNG-RpG9SlVXhFdfMuH6n8HU4SAke593UuulARTVoeENcx7tg2tJUuAE4DqihXB9yKGNL5pvrYwI77zy9kzzkvSIO1jKw-_Ngyfu2QimTNeWzINu33f16mAswyBG-s_VRwDhjLXLSXzgI9lly5O321BEqi7Y4QiXfkApKL0IUwoKKarUKYoa6PrYI-Vltdpj4gdJcFKvT-aOfJrNK2SLQj0Mkvqn_WjLW-NMFkxGTg_z2NMs-qbvnvAG7C-A" alt="Claire Vance" class="w-10 h-10 rounded-full object-cover border border-light-outline-variant dark:border-dark-outline-variant" data-stitch-original-src="a5ddc1e188260c4d===../../images/avatar_claire.jpg">
+                <div class="flex flex-col min-w-0">
+                  <span class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface truncate">Claire Vance</span>
+                  <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">COMP LIT ’25</span>
+                </div>
+              </div>
+              <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Essays on campus architecture, archives, and 2 a.m. reading.</p>
+            </div>
+            <button type="button" class="w-full py-gutter-xs rounded border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md hover:border-light-primary dark:hover:border-dark-primary">Follow</button>
+          </article>
+
+          <article class="h-full bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-sm p-gutter-md flex flex-col justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrCgPxJw--mUYQixGW4yrnwc-0v-ITzezEAyRJ9lUcR_8Spbo0vdE_22UzATyRRGfuDOoQwZiMty8rYuiNoov-wtEOgV8SG27CMv8mIlLDuyVfUgPXZWLuZkRKq8T2Vh0XI9a6xEw0ZXsTijhLVcweSHCuZNNwT8T1CfRGSJKE4oUZf6KoiEBRV1cmM5utFmoRc7s5e8eLqcen8BWSDD1W4a6IEPjyHq6GTLoJNUcs5HHk7DMWJQSK4HU_LsGGiou8q9" alt="Marcus Okafor" class="w-10 h-10 rounded-full object-cover border border-light-outline-variant dark:border-dark-outline-variant" data-stitch-original-src="32c230af255a3cbe===../../images/avatar_marcus.jpg">
+                <div class="flex flex-col min-w-0">
+                  <span class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface truncate">Marcus Okafor</span>
+                  <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">ENV ENG ’26</span>
+                </div>
+              </div>
+              <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Zero-waste dining co-op organizer and hardware tinkerer.</p>
+            </div>
+            <button type="button" class="w-full py-gutter-xs rounded border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md hover:border-light-primary dark:hover:border-dark-primary">Follow</button>
+          </article>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const btn = document.getElementById('theme-toggle');
+      if (btn) {
+        btn.addEventListener('click', function () {
+          document.documentElement.classList.toggle('dark');
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>
+

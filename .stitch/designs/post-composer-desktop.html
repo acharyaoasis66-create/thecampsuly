@@ -1,0 +1,371 @@
+﻿<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Write Dispatch — TheBOOK Studio</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="87d6f18af02050e0===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'vermilion': '#D94A36',
+        'light-primary': '#AD2B1B',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#D94A36',
+        'light-on-primary-container': '#101010',
+        'light-secondary': '#536348',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#D6E8C5',
+        'light-on-secondary-container': '#26341D',
+        'light-tertiary': '#406072',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#C6E7FD',
+        'light-on-tertiary-container': '#113445',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F7F4ED',
+        'light-on-background': '#24231F',
+        'light-surface': '#F7F4ED',
+        'light-surface-dim': '#E8E3D8',
+        'light-surface-bright': '#FDFBF7',
+        'light-surface-container-lowest': '#FDFBF7',
+        'light-surface-container-low': '#F1EDE4',
+        'light-surface-container': '#EAE5DA',
+        'light-surface-container-high': '#E2DDD1',
+        'light-surface-container-highest': '#D8D3C6',
+        'light-on-surface': '#24231F',
+        'light-surface-variant': '#E6E0D4',
+        'light-on-surface-variant': '#56544C',
+        'light-outline': '#78756C',
+        'light-outline-variant': '#D4CEC2',
+        'light-inverse-surface': '#24231F',
+        'light-inverse-on-surface': '#F7F4ED',
+        'light-inverse-primary': '#FFB4A7',
+        'dark-primary': '#FFB4A7',
+        'dark-on-primary': '#680300',
+        'dark-primary-container': '#D94A36',
+        'dark-on-primary-container': '#101010',
+        'dark-secondary': '#BACCAB',
+        'dark-on-secondary': '#26341D',
+        'dark-secondary-container': '#3C4B31',
+        'dark-on-secondary-container': '#D6E8C5',
+        'dark-tertiary': '#AACBE1',
+        'dark-on-tertiary': '#113445',
+        'dark-tertiary-container': '#2A4B5C',
+        'dark-on-tertiary-container': '#E3F3FF',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#181714',
+        'dark-on-background': '#EDE9DF',
+        'dark-surface': '#181714',
+        'dark-surface-dim': '#12110E',
+        'dark-surface-bright': '#2F2E28',
+        'dark-surface-container-lowest': '#12110E',
+        'dark-surface-container-low': '#1F1E1A',
+        'dark-surface-container': '#262520',
+        'dark-surface-container-high': '#2F2E28',
+        'dark-surface-container-highest': '#3A3832',
+        'dark-on-surface': '#EDE9DF',
+        'dark-surface-variant': '#35332D',
+        'dark-on-surface-variant': '#B5B0A4',
+        'dark-outline': '#8C877C',
+        'dark-outline-variant': '#38362F',
+        'dark-inverse-surface': '#EDE9DF',
+        'dark-inverse-on-surface': '#24231F',
+        'dark-inverse-primary': '#AD2B1B',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '2px',
+        'DEFAULT': '4px',
+        'md': '6px',
+        'lg': '8px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Newsreader"', 'sans-serif'],
+        'headline': ['"Newsreader"', 'sans-serif'],
+        'title': ['"Lato"', 'sans-serif'],
+        'body': ['"Lato"', 'sans-serif'],
+        'label': ['"Lato"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['30px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '500' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '500' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['16px', { lineHeight: '25px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '700' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '700' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,400;0,700;1,400&amp;family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..600&amp;family=Spline+Sans+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased">
+
+  <div class="min-h-screen flex flex-col">
+
+    <!-- Editorial Writing Studio Top Bar -->
+    <header class="sticky top-0 z-20 bg-light-surface dark:bg-dark-surface border-b border-light-outline-variant dark:border-dark-outline-variant px-gutter-lg py-gutter-md">
+      <div class="max-w-[1160px] mx-auto flex flex-wrap items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-md">
+          <a href="#back" aria-label="Close composer" class="inline-flex items-center justify-center w-9 h-9 rounded border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-low">
+            <span class="material-symbols-outlined text-[18px]">close</span>
+          </a>
+          <div class="flex flex-col">
+            <span class="font-display text-headline-sm text-light-on-surface dark:text-dark-on-surface">Writing Studio</span>
+            <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">DRAFT SAVED · 11:44 AM</span>
+          </div>
+        </div>
+
+        <!-- Studio Mode Switcher (Write / Poll / Preview / Drafts) -->
+        <div role="tablist" aria-label="Composer modes" class="flex items-center gap-gutter-xs bg-light-surface-container-low dark:bg-dark-surface-container p-gutter-xs rounded border border-light-outline-variant dark:border-dark-outline-variant">
+          <button type="button" data-mode="write" class="mode-btn px-gutter-sm py-gutter-xs rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface font-label text-label-md whitespace-nowrap">Write &amp; Media</button>
+          <button type="button" data-mode="poll" class="mode-btn px-gutter-sm py-gutter-xs rounded text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md whitespace-nowrap">Poll</button>
+          <button type="button" data-mode="preview" class="mode-btn px-gutter-sm py-gutter-xs rounded text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md whitespace-nowrap">Preview</button>
+          <button type="button" data-mode="drafts" class="mode-btn px-gutter-sm py-gutter-xs rounded text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md whitespace-nowrap">Drafts (2)</button>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm">
+          <button id="theme-toggle" type="button" aria-label="Toggle dark ink theme" class="inline-flex items-center justify-center w-9 h-9 rounded border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            <span class="material-symbols-outlined text-[18px]">contrast</span>
+          </button>
+          <button type="button" class="px-gutter-md py-gutter-sm rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low font-label text-label-md whitespace-nowrap">
+            Save draft
+          </button>
+          <button type="button" class="px-gutter-md py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md whitespace-nowrap">
+            Publish dispatch
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Studio Body -->
+    <main class="flex-1 max-w-[1160px] w-full mx-auto px-gutter-lg py-gutter-xl grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] gap-gutter-xl items-start">
+
+      <!-- LEFT/CENTER: Writing Surface & Interactive States -->
+      <section class="flex flex-col gap-gutter-lg">
+
+        <!-- Format Selector Strip -->
+        <div class="flex flex-wrap items-center gap-gutter-xs pb-gutter-md border-b border-light-outline-variant dark:border-dark-outline-variant">
+          <span class="font-mono text-mono-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant mr-gutter-sm">FORMAT:</span>
+          <button type="button" class="px-gutter-sm py-gutter-xs rounded bg-light-inverse-surface dark:bg-dark-inverse-surface text-light-inverse-on-surface dark:text-dark-inverse-on-surface font-mono text-mono-sm whitespace-nowrap">Project Showcase</button>
+          <button type="button" class="px-gutter-sm py-gutter-xs rounded border border-light-outline-variant dark:border-dark-outline-variant font-mono text-mono-sm whitespace-nowrap">Essay / Text</button>
+          <button type="button" class="px-gutter-sm py-gutter-xs rounded border border-light-outline-variant dark:border-dark-outline-variant font-mono text-mono-sm whitespace-nowrap">Photo / Video</button>
+          <button type="button" class="px-gutter-sm py-gutter-xs rounded border border-light-outline-variant dark:border-dark-outline-variant font-mono text-mono-sm whitespace-nowrap">Academic Q&amp;A</button>
+          <button type="button" class="px-gutter-sm py-gutter-xs rounded border border-light-outline-variant dark:border-dark-outline-variant font-mono text-mono-sm whitespace-nowrap">Poll</button>
+        </div>
+
+        <!-- STATE 1: Write & Media Attachment State -->
+        <div id="state-write" class="flex flex-col gap-gutter-lg">
+          <div class="bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-sm p-gutter-xl flex flex-col gap-gutter-md">
+            <!-- Rich Text Formatting Bar -->
+            <div class="flex items-center gap-gutter-sm pb-gutter-sm border-b border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              <button type="button" aria-label="Bold" class="w-8 h-8 rounded hover:bg-light-surface-container-low font-bold">B</button>
+              <button type="button" aria-label="Italic" class="w-8 h-8 rounded hover:bg-light-surface-container-low italic font-headline">I</button>
+              <button type="button" aria-label="Quote" class="w-8 h-8 rounded hover:bg-light-surface-container-low inline-flex items-center justify-center"><span class="material-symbols-outlined text-[18px]">format_quote</span></button>
+              <button type="button" aria-label="Code block" class="w-8 h-8 rounded hover:bg-light-surface-container-low inline-flex items-center justify-center"><span class="material-symbols-outlined text-[18px]">code</span></button>
+              <button type="button" aria-label="Insert link" class="w-8 h-8 rounded hover:bg-light-surface-container-low inline-flex items-center justify-center"><span class="material-symbols-outlined text-[18px]">link</span></button>
+              <span class="text-light-outline-variant dark:text-dark-outline-variant">|</span>
+              <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded hover:bg-light-surface-container-low font-mono text-mono-sm">
+                <span class="material-symbols-outlined text-[16px]">alternate_email</span>
+                <span>Mention</span>
+              </button>
+            </div>
+
+            <input type="text" value="Modular Timber Courtyard Pavilion — Fall Studio IV" aria-label="Dispatch headline" class="w-full border-0 bg-transparent p-0 font-display text-headline-lg text-light-on-surface dark:text-dark-on-surface focus:ring-0">
+
+            <textarea rows="5" aria-label="Dispatch body" class="w-full border-0 bg-transparent p-0 font-body text-body-lg text-light-on-surface dark:text-dark-on-surface focus:ring-0 resize-none">Sharing the final 1:20 basswood and cedar joinery study before Friday’s pin-up review in Avery Hall. Big thanks to @devpatel and the woodshop TAs for helping test the mortise tolerances.</textarea>
+
+            <!-- Multi-Image Attachment Preview with Reorder & Remove -->
+            <div class="flex flex-col gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant">
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-mono-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">ATTACHED MEDIA (2 IMAGES)</span>
+                <button type="button" class="font-mono text-mono-sm text-light-primary dark:text-dark-primary hover:underline">+ Add photo or video</button>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+                <div class="relative border border-light-outline-variant dark:border-dark-outline-variant rounded-sm overflow-hidden">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrDPdy3p9pYe7tJJBlhZq9Fjd7qK_jKBe9YhOMRr0QGWZywG1wwyo-nPNsOJ8RDO1Nlb-S1NPrgIPwfwcVpqmeDdfcTr-thwgE5yvmrTK5zHgmy3nTvdC8aYECxOOUdgawHrdb-vkhOpqVG6be7zxVJ5ZqStIopx6f9d-lhaowBewkcji_6EGlNJbV_u8ejBs-X7cTP-1FUgG3sknJ9FGpZc-NMTA6A99a1M0RHCOYU7R3PpNl-G5NOd1Pxxs4Ikhi-_yJnfLQ" alt="Pavilion model" class="w-full aspect-[4/3] object-cover" data-stitch-original-src="5dbfc1c7075bf7f3===../../images/project_pavilion.jpg">
+                  <div class="p-gutter-xs bg-light-surface dark:bg-dark-surface flex items-center justify-between border-t border-light-outline-variant dark:border-dark-outline-variant">
+                    <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">01 · COVER</span>
+                    <div class="flex items-center gap-gutter-xs">
+                      <button type="button" aria-label="Move right" class="w-7 h-7 rounded hover:bg-light-surface-container-low inline-flex items-center justify-center"><span class="material-symbols-outlined text-[16px]">arrow_forward</span></button>
+                      <button type="button" aria-label="Remove image" class="w-7 h-7 rounded hover:bg-light-surface-container-low text-light-primary inline-flex items-center justify-center"><span class="material-symbols-outlined text-[16px]">delete</span></button>
+                    </div>
+                  </div>
+                </div>
+                <div class="relative border border-light-outline-variant dark:border-dark-outline-variant rounded-sm overflow-hidden">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrD5a-bpt3PzQU2WdVXqbB5PK9QsvI0CXBfQsbhdgEmxxSSXzV4Tj8B5wBgKuNJZBMx3Acbm9DnsYLhChQKX8hnBcgxNCqQSgAuBis0D44JaNsHps12G1IDp8-gSS6iQJEHI-uu7Gr6VQ8HF0r42kqjhQ1nn6triR58lacX1xsTwgvF2PmJ_Ef0z1SvElX6_mfVI-VrhrtVU1WBSLjOpNYRQ0tPw2nyMzizQHK2es3eL7RwWPV_s48cyzQNCXA2N8-mwev_WqzSc" alt="Drafting desk detail" class="w-full aspect-[4/3] object-cover" data-stitch-original-src="3ec46cecdb5b5b67===../../images/profile_cover_maya.jpg">
+                  <div class="p-gutter-xs bg-light-surface dark:bg-dark-surface flex items-center justify-between border-t border-light-outline-variant dark:border-dark-outline-variant">
+                    <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">02 · PROCESS</span>
+                    <div class="flex items-center gap-gutter-xs">
+                      <button type="button" aria-label="Move left" class="w-7 h-7 rounded hover:bg-light-surface-container-low inline-flex items-center justify-center"><span class="material-symbols-outlined text-[16px]">arrow_back</span></button>
+                      <button type="button" aria-label="Remove image" class="w-7 h-7 rounded hover:bg-light-surface-container-low text-light-primary inline-flex items-center justify-center"><span class="material-symbols-outlined text-[16px]">delete</span></button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- STATE 2: Poll Creation State -->
+        <div id="state-poll" class="hidden bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-sm p-gutter-xl flex-col gap-gutter-md">
+          <span class="font-mono text-mono-sm uppercase text-light-primary dark:text-dark-primary">POLL BUILDER</span>
+          <input type="text" value="Which time works best for Friday’s open studio walk-through?" aria-label="Poll question" class="w-full border border-light-outline-variant dark:border-dark-outline-variant rounded px-gutter-md py-gutter-sm font-headline text-headline-sm bg-light-surface dark:bg-dark-surface">
+          <div class="flex flex-col gap-gutter-sm">
+            <input type="text" value="2:00 PM — Right after afternoon crits" aria-label="Option 1" class="w-full border border-light-outline-variant dark:border-dark-outline-variant rounded px-gutter-md py-gutter-sm font-body text-body-md bg-light-surface dark:bg-dark-surface">
+            <input type="text" value="5:30 PM — Golden hour with chai" aria-label="Option 2" class="w-full border border-light-outline-variant dark:border-dark-outline-variant rounded px-gutter-md py-gutter-sm font-body text-body-md bg-light-surface dark:bg-dark-surface">
+            <button type="button" class="self-start font-mono text-mono-sm text-light-primary dark:text-dark-primary hover:underline">+ Add another option</button>
+          </div>
+          <div class="flex items-center gap-gutter-md pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant">
+            <span class="font-mono text-mono-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">DURATION:</span>
+            <select aria-label="Poll duration" class="rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-mono text-mono-sm py-gutter-xs px-gutter-sm">
+              <option>24 hours</option>
+              <option>3 days</option>
+              <option>1 week</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- STATE 3: Live Feed Preview State -->
+        <div id="state-preview" class="hidden bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-sm p-gutter-xl flex-col gap-gutter-md">
+          <span class="font-mono text-mono-sm uppercase text-light-primary dark:text-dark-primary">GAZETTE FEED PREVIEW</span>
+          <div class="flex items-center gap-gutter-sm">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrCBduFq-GPQ-871X5UhLKFOeFg7ISj4B9XzlYGSZ5ytkGdb0f6S01J7biMXDxIFcvV4cuIau8xYdU49kfSceVMkds8Biv_4k1oNAm9l2oG-AgKbva92mY280NovbzPnvfJufrbAyJPZ401GgfQV5d-JfPD6CeFoj-EiiMhFElGHOxCPVWx-DPchkRMLdF6IpMDD_JsGYCZnOKy7oDNWWdsRHJPB8LHMKhnCIsBHqt4KNNvA9_8qm8XSbIFs1-brLrg" alt="Maya Lin" class="w-10 h-10 rounded-full object-cover" data-stitch-original-src="9421ef4a9cd1617c===../../images/avatar_maya.jpg">
+            <div class="flex flex-col">
+              <span class="font-title text-title-md">Maya Lin <span class="font-mono text-mono-sm text-light-on-surface-variant">@mayalin</span></span>
+              <span class="font-mono text-mono-sm text-light-on-surface-variant">ARCHITECTURE ’26 · JUST NOW</span>
+            </div>
+          </div>
+          <h2 class="font-display text-headline-lg">Modular Timber Courtyard Pavilion — Fall Studio IV</h2>
+          <p class="font-body text-body-lg text-light-on-surface-variant">Sharing the final 1:20 basswood and cedar joinery study before Friday’s pin-up review in Avery Hall.</p>
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrDPdy3p9pYe7tJJBlhZq9Fjd7qK_jKBe9YhOMRr0QGWZywG1wwyo-nPNsOJ8RDO1Nlb-S1NPrgIPwfwcVpqmeDdfcTr-thwgE5yvmrTK5zHgmy3nTvdC8aYECxOOUdgawHrdb-vkhOpqVG6be7zxVJ5ZqStIopx6f9d-lhaowBewkcji_6EGlNJbV_u8ejBs-X7cTP-1FUgG3sknJ9FGpZc-NMTA6A99a1M0RHCOYU7R3PpNl-G5NOd1Pxxs4Ikhi-_yJnfLQ" alt="Preview" class="w-full aspect-video object-cover rounded-sm border border-light-outline-variant" data-stitch-original-src="5dbfc1c7075bf7f3===../../images/project_pavilion.jpg">
+        </div>
+
+        <!-- STATE 4: Saved Drafts State -->
+        <div id="state-drafts" class="hidden bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-sm p-gutter-xl flex-col gap-gutter-md divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
+          <div class="flex items-center justify-between pb-gutter-sm">
+            <span class="font-mono text-mono-sm uppercase text-light-on-surface">SAVED DRAFTS (2)</span>
+          </div>
+          <div class="pt-gutter-md flex items-center justify-between gap-gutter-md">
+            <div>
+              <h3 class="font-headline text-headline-sm">Modular Timber Courtyard Pavilion — Fall Studio IV</h3>
+              <span class="font-mono text-mono-sm text-light-on-surface-variant">EDITED 2M AGO · PROJECT SHOWCASE</span>
+            </div>
+            <button type="button" class="px-gutter-sm py-gutter-xs rounded border border-light-outline-variant font-label text-label-md">Resume</button>
+          </div>
+          <div class="pt-gutter-md flex items-center justify-between gap-gutter-md">
+            <div>
+              <h3 class="font-headline text-headline-sm">Notes on darkroom chemistry &amp; Ilford HP5</h3>
+              <span class="font-mono text-mono-sm text-light-on-surface-variant">EDITED NOV 29 · ESSAY</span>
+            </div>
+            <button type="button" class="px-gutter-sm py-gutter-xs rounded border border-light-outline-variant font-label text-label-md">Resume</button>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- RIGHT: Publishing Metadata Rail -->
+      <aside class="flex flex-col gap-gutter-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-sm p-gutter-md">
+        <section class="flex flex-col gap-gutter-sm">
+          <h2 class="font-mono text-mono-sm uppercase text-light-on-surface dark:text-dark-on-surface">Audience</h2>
+          <select aria-label="Select audience" class="w-full rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container font-body text-body-md py-gutter-xs px-gutter-sm">
+            <option>All Campus (Public)</option>
+            <option>School of Architecture</option>
+            <option>Followers Only</option>
+          </select>
+        </section>
+
+        <section class="flex flex-col gap-gutter-sm">
+          <h2 class="font-mono text-mono-sm uppercase text-light-on-surface dark:text-dark-on-surface">Topics &amp; Course Tags</h2>
+          <div class="flex flex-wrap gap-gutter-xs">
+            <span class="px-gutter-sm py-gutter-xs rounded bg-light-inverse-surface dark:bg-dark-inverse-surface text-light-inverse-on-surface dark:text-dark-inverse-on-surface font-mono text-mono-sm">#StudioIV</span>
+            <span class="px-gutter-sm py-gutter-xs rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container font-mono text-mono-sm">#Architecture</span>
+            <span class="px-gutter-sm py-gutter-xs rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container font-mono text-mono-sm">+ Add tag</span>
+          </div>
+        </section>
+
+        <section class="flex flex-col gap-gutter-xs pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant">
+          <span class="font-mono text-mono-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">EDITORIAL CHECK</span>
+          <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            Alt text added for 2 images. Ready for Today’s Edition.
+          </p>
+        </section>
+      </aside>
+
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const btn = document.getElementById('theme-toggle');
+      if (btn) btn.addEventListener('click', () => document.documentElement.classList.toggle('dark'));
+      const modeBtns = document.querySelectorAll('.mode-btn');
+      const states = {
+        write: document.getElementById('state-write'),
+        poll: document.getElementById('state-poll'),
+        preview: document.getElementById('state-preview'),
+        drafts: document.getElementById('state-drafts'),
+      };
+      modeBtns.forEach(function (b) {
+        b.addEventListener('click', function () {
+          const target = b.getAttribute('data-mode');
+          Object.keys(states).forEach(function (k) {
+            if (k === target) {
+              states[k].classList.remove('hidden');
+              states[k].classList.add('flex');
+            } else {
+              states[k].classList.add('hidden');
+              states[k].classList.remove('flex');
+            }
+          });
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>
+

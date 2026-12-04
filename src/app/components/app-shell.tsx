@@ -1,0 +1,171 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  Compass,
+  GraduationCap,
+  Home,
+  MessageCircle,
+  Bell,
+  BriefcaseBusiness,
+  UsersRound,
+  UserRound,
+  LogOut,
+  Search,
+} from "lucide-react";
+import { signOut } from "../actions";
+import { Avatar } from "./avatar";
+import { PostComposer } from "./post-composer";
+import { ThemeToggle } from "./theme-toggle";
+
+type ActivePage = "home" | "explore" | "communities" | "study" | "opportunities" | "messages" | "notifications" | "profile" | null;
+type ShellProfile = {
+  id: string;
+  username: string;
+  full_name: string;
+  institution_name: string | null;
+  course: string | null;
+  avatar_url: string | null;
+  is_public: boolean;
+};
+
+export interface AppShellProps {
+  profile: ShellProfile;
+  active: ActivePage;
+  children: ReactNode;
+  context?: ReactNode;
+}
+
+type ShellContextEntry = {
+  token: object;
+  pathname: string;
+  node: ReactNode;
+};
+
+type ShellOutlet = {
+  register: (node: ReactNode | null, pathname: string) => () => void;
+};
+
+const ShellOutletContext = createContext<ShellOutlet | null>(null);
+
+function getActivePage(pathname: string, username: string): ActivePage {
+  if (pathname === "/home" || pathname.startsWith("/home/")) return "home";
+  if (pathname === "/explore" || pathname.startsWith("/explore/")) return "explore";
+  if (pathname === "/communities" || pathname.startsWith("/communities/")) return "communities";
+  if (pathname === "/study" || pathname.startsWith("/study/")) return "study";
+  if (pathname === "/opportunities" || pathname.startsWith("/opportunities/")) return "opportunities";
+  if (pathname === "/messages" || pathname.startsWith("/messages/")) return "messages";
+  if (pathname === "/notifications" || pathname.startsWith("/notifications/")) return "notifications";
+  if (pathname === `/profile/${username}`) return "profile";
+  return null;
+}
+
+export function AppShell({
+  profile,
+  children,
+  context,
+}: AppShellProps) {
+  const nestedOutlet = useContext(ShellOutletContext);
+  const pathname = usePathname();
+  const [contextEntry, setContextEntry] = useState<ShellContextEntry | null>(null);
+  const outlet = useMemo<ShellOutlet>(() => ({
+    register(node, route) {
+      if (!node) return () => undefined;
+      const token = {};
+      setContextEntry({ token, pathname: route, node });
+      return () => setContextEntry((current) => current?.token === token ? null : current);
+    },
+  }), []);
+  const active = getActivePage(pathname, profile.username);
+  const activeContext = contextEntry?.pathname === pathname ? contextEntry.node : null;
+
+  useEffect(() => {
+    if (!nestedOutlet) return;
+    return nestedOutlet.register(context ?? null, pathname);
+  }, [context, nestedOutlet, pathname]);
+
+  if (nestedOutlet) return <>{children}</>;
+
+  const actualItems = [
+    { label: "Home", href: "/home", icon: Home, key: "home" as const },
+    { label: "Explore", href: "/explore", icon: Compass, key: "explore" as const },
+    { label: "Communities", href: "/communities", icon: UsersRound, key: "communities" as const },
+    { label: "Study", href: "/study", icon: GraduationCap, key: "study" as const },
+    { label: "Opportunities", href: "/opportunities", icon: BriefcaseBusiness, key: "opportunities" as const },
+    { label: "Messages", href: "/messages", icon: MessageCircle, key: "messages" as const },
+    { label: "Notifications", href: "/notifications", icon: Bell, key: "notifications" as const },
+    { label: "Profile", href: `/profile/${profile.username}`, icon: UserRound, key: "profile" as const },
+  ];
+
+  return (
+    <ShellOutletContext.Provider value={outlet}>
+      <main className="app-shell">
+        <aside className="app-rail">
+          <Link className="wordmark" href="/">theBOOK<span>.</span></Link>
+          <p className="rail-caption">YOUR STUDENT WORLD</p>
+          <nav className="app-navigation" aria-label="Main navigation">
+            {actualItems.map(({ label, href, icon: Icon, key }) => (
+              <Link
+                className={`nav-item${active === key ? " nav-active" : ""}`}
+                href={href}
+                key={label}
+                aria-current={active === key ? "page" : undefined}
+              >
+                <Icon size={18} strokeWidth={1.8} /><span>{label}</span>
+              </Link>
+            ))}
+          </nav>
+          <PostComposer userId={profile.id} isPublic={profile.is_public} />
+          <div className="rail-bottom">
+            <ThemeToggle />
+            <Link className="profile-link" href={`/profile/${profile.username}`} aria-label={`View profile, ${profile.full_name}`}>
+              <Avatar name={profile.full_name} src={profile.avatar_url} size="small" />
+              <span><strong>{profile.full_name}</strong><small>@{profile.username}</small></span>
+            </Link>
+            <form action={signOut}>
+              <button className="quiet-button" type="submit"><LogOut size={16} /> Log out</button>
+            </form>
+          </div>
+        </aside>
+        <section className="feed-column">
+          <header className="mobile-app-header">
+            <Link className="mobile-search" href="/explore" aria-label="Search students and posts">
+              <Search size={18} strokeWidth={1.8} />
+            </Link>
+            <Link className="mobile-search" href="/notifications" aria-label="Notifications">
+              <Bell size={18} strokeWidth={1.8} />
+            </Link>
+            <Link className="mobile-search" href="/messages" aria-label="Messages">
+              <MessageCircle size={18} strokeWidth={1.8} />
+            </Link>
+            <ThemeToggle />
+            <form action={signOut}>
+              <button className="quiet-button" type="submit"><LogOut size={16} /> Log out</button>
+            </form>
+          </header>
+          {children}
+        </section>
+        <aside className="context-rail">{activeContext}</aside>
+        <nav className="mobile-navigation" aria-label="Mobile navigation">
+          <Link className={`mobile-nav-item${active === "home" ? " mobile-nav-active" : ""}`} href="/home" aria-current={active === "home" ? "page" : undefined}>
+            <Home size={18} /><span>Home</span>
+          </Link>
+          <Link className={`mobile-nav-item${active === "explore" ? " mobile-nav-active" : ""}`} href="/explore" aria-current={active === "explore" ? "page" : undefined}>
+            <Compass size={18} /><span>Explore</span>
+          </Link>
+          <Link className={`mobile-nav-item${active === "study" ? " mobile-nav-active" : ""}`} href="/study" aria-current={active === "study" ? "page" : undefined}>
+            <GraduationCap size={18} /><span>Study</span>
+          </Link>
+          <Link className={`mobile-nav-item${active === "opportunities" ? " mobile-nav-active" : ""}`} href="/opportunities" aria-current={active === "opportunities" ? "page" : undefined}>
+            <BriefcaseBusiness size={18} /><span>Opportunities</span>
+          </Link>
+          <Link className={`mobile-nav-item${active === "profile" ? " mobile-nav-active" : ""}`} href={`/profile/${profile.username}`} aria-current={active === "profile" ? "page" : undefined}>
+            <UserRound size={18} /><span>Profile</span>
+          </Link>
+        </nav>
+      </main>
+    </ShellOutletContext.Provider>
+  );
+}

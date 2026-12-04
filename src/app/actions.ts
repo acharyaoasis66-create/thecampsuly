@@ -1,0 +1,148 @@
+"use server";
+
+import { z } from "zod";
+import { redirect } from "next/navigation";
+import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
+
+export type FormState = { error?: string; message?: string };
+
+const credentialsSchema = z.object({
+  email: z.string().trim().email("Enter a valid email address."),
+  password: z.string().min(8, "Use at least 8 characters."),
+});
+
+export async function signIn(
+  _previousState: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const parsed = credentialsSchema.safeParse({
+    email: formData.get("email"),
+    password: formData.get("password"),
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  if (!isSupabaseConfigured()) {
+    return { error: "Authentication is not configured yet. Add the Supabase URL and publishable key to .env.local." };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signInWithPassword(parsed.data);
+  if (error) return { error: error.message };
+  redirect("/home");
+}
+
+export async function signUp(
+  _previousState: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const parsed = credentialsSchema.extend({
+    name: z.string().trim().min(1, "Enter your name.").max(80),
+    confirmPassword: z.string(),
+  }).safeParse({
+    email: formData.get("email"),
+    password: formData.get("password"),
+    name: formData.get("name"),
+    confirmPassword: formData.get("confirmPassword"),
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  if (parsed.data.password !== parsed.data.confirmPassword) {
+    return { error: "Those passwords do not match." };
+  }
+  if (!isSupabaseConfigured()) {
+    return { error: "Authentication is not configured yet. Add the Supabase URL and publishable key to .env.local." };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signUp({
+    email: parsed.data.email,
+    password: parsed.data.password,
+    options: { data: { full_name: parsed.data.name } },
+  });
+  if (error) return { error: error.message };
+  if (!data.session) {
+    return { message: "Check your inbox to verify your email, then sign in to continue." };
+  }
+  redirect("/onboarding");
+}
+
+const onboardingSchema = z.object({
+  username: z.string().trim().min(3).max(24).regex(/^[a-zA-Z0-9_]+$/, "Use letters, numbers, and underscores only."),
+  fullName: z.string().trim().min(1, "Enter your name.").max(80),
+  institution: z.string().trim().max(120),
+  course: z.string().trim().max(120),
+  graduationYear: z.coerce.number().int().min(2020).max(2040).optional(),
+  bio: z.string().trim().max(240),
+  interests: z.string().trim().max(500).transform(parseProfileList).refine((items) => items.length <= 12, "Add no more than 12 interests."),
+  skills: z.string().trim().max(500).transform(parseProfileList).refine((items) => items.length <= 12, "Add no more than 12 skills."),
+  isPublic: z.boolean(),
+});
+
+function parseProfileList(value: string) {
+  return [...new Set(value.split(",").map((item) => item.trim()).filter(Boolean))];
+}
+
+export async function saveOnboarding(
+  _previousState: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const parsed = onboardingSchema.safeParse({
+    username: formData.get("username"),
+    fullName: formData.get("fullName"),
+    institution: formData.get("institution"),
+    course: formData.get("course"),
+    graduationYear: formData.get("graduationYear") || undefined,
+    bio: formData.get("bio"),
+    interests: formData.get("interests"),
+    skills: formData.get("skills"),
+    isPublic: formData.get("isPublic") === "on",
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  if (!isSupabaseConfigured()) {
+    return { error: "Authentication is not configured. Add the Supabase URL and publishable key before creating a profile." };
+  }
+
+  const supabase = await createClient();
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError && authError.name !== "AuthSessionMissingError") {
+    return { error: `Could not verify your session: ${authError.message}` };
+  }
+  if (!user) return { error: "Your session has expired. Sign in again to continue." };
+
+  const profileValues = {
+    username: parsed.data.username,
+    full_name: parsed.data.fullName,
+    institution_name: parsed.data.institution || null,
+    course: parsed.data.course || null,
+    graduation_year: parsed.data.graduationYear ?? null,
+    bio: parsed.data.bio || null,
+    interests: parsed.data.interests,
+    skills: parsed.data.skills,
+    is_public: parsed.data.isPublic,
+  };
+  const { data: existingProfile, error: profileLookupError } = await supabase
+    .from("profiles")
+    .select("id")
+    .eq("id", user.id)
+    .maybeSingle();
+  if (profileLookupError) {
+    return { error: `Could not check your profile: ${profileLookupError.message}` };
+  }
+
+  const { error: profileWriteError } = existingProfile
+    ? await supabase.from("profiles").update(profileValues).eq("id", user.id)
+    : await supabase.from("profiles").insert({ id: user.id, ...profileValues });
+  if (profileWriteError) {
+    if (profileWriteError.code === "23505") return { error: "That username is already taken. Try another." };
+    return { error: profileWriteError.message };
+  }
+
+  redirect("/home?profile=updated");
+}
+
+export async function signOut() {
+  if (isSupabaseConfigured()) {
+    const supabase = await createClient();
+    const { error } = await supabase.auth.signOut();
+    if (error) throw new Error(`Could not sign out: ${error.message}`);
+  }
+  redirect("/");
+}

@@ -1,0 +1,145 @@
+﻿{
+    "projectId":  "18444389214428372030",
+    "title":  "TheBOOK Student Network UI/UX",
+    "deviceType":  "DESKTOP_AND_MOBILE",
+    "Last Sync Time":  "2026-12-01T23:37:53.998+05:30",
+    "screens":  {
+                    "node_14202600824734935996":  {
+                                                      "id":  "node_14202600824734935996",
+                                                      "label":  "TheBOOK â€” Design System",
+                                                      "sourceAsset":  "assets/canvas_node_node_14202600824734935996",
+                                                      "width":  960,
+                                                      "height":  1440,
+                                                      "canvasPosition":  {
+                                                                             "x":  0,
+                                                                             "y":  0
+                                                                         },
+                                                      "type":  "DESIGN_SYSTEM_INSTANCE"
+                                                  },
+                    "node_7528387307205287334":  {
+                                                     "id":  "node_7528387307205287334",
+                                                     "label":  "Main Feed (Desktop)",
+                                                     "sourceScreen":  "projects/18444389214428372030/screens/node_7528387307205287334",
+                                                     "width":  1280,
+                                                     "height":  2581,
+                                                     "canvasPosition":  {
+                                                                            "x":  1070,
+                                                                            "y":  0
+                                                                        },
+                                                     "type":  "SCREEN_INSTANCE"
+                                                 },
+                    "node_4460111846939694923":  {
+                                                     "id":  "node_4460111846939694923",
+                                                     "label":  "Mobile Feed",
+                                                     "sourceScreen":  "projects/18444389214428372030/screens/node_4460111846939694923",
+                                                     "width":  390,
+                                                     "height":  1297,
+                                                     "canvasPosition":  {
+                                                                            "x":  2440,
+                                                                            "y":  0
+                                                                        },
+                                                     "type":  "SCREEN_INSTANCE"
+                                                 },
+                    "node_8850853276842029932":  {
+                                                     "id":  "node_8850853276842029932",
+                                                     "label":  "Student Profile (Desktop)",
+                                                     "sourceScreen":  "projects/18444389214428372030/screens/node_8850853276842029932",
+                                                     "width":  1280,
+                                                     "height":  1441,
+                                                     "canvasPosition":  {
+                                                                            "x":  2930,
+                                                                            "y":  0
+                                                                        },
+                                                     "type":  "SCREEN_INSTANCE"
+                                                 },
+                    "node_11993794012400942815":  {
+                                                      "id":  "node_11993794012400942815",
+                                                      "label":  "Student Profile (Mobile)",
+                                                      "sourceScreen":  "projects/18444389214428372030/screens/node_11993794012400942815",
+                                                      "width":  390,
+                                                      "height":  1791,
+                                                      "canvasPosition":  {
+                                                                             "x":  4310,
+                                                                             "y":  0
+                                                                         },
+                                                      "type":  "SCREEN_INSTANCE"
+                                                  },
+                    "node_12388234234015807875":  {
+                                                      "id":  "node_12388234234015807875",
+                                                      "label":  "Explore (Desktop)",
+                                                      "sourceScreen":  "projects/18444389214428372030/screens/node_12388234234015807875",
+                                                      "width":  1280,
+                                                      "height":  1782,
+                                                      "canvasPosition":  {
+                                                                             "x":  1060,
+                                                                             "y":  2781
+                                                                         },
+                                                      "type":  "SCREEN_INSTANCE"
+                                                  },
+                    "node_16556796669887190047":  {
+                                                      "id":  "node_16556796669887190047",
+                                                      "label":  "Messaging (Desktop)",
+                                                      "sourceScreen":  "projects/18444389214428372030/screens/node_16556796669887190047",
+                                                      "width":  1280,
+                                                      "height":  1024,
+                                                      "canvasPosition":  {
+                                                                             "x":  2440,
+                                                                             "y":  2781
+                                                                         },
+                                                      "type":  "SCREEN_INSTANCE"
+                                                  },
+                    "node_7962215655258374661":  {
+                                                     "id":  "node_7962215655258374661",
+                                                     "label":  "Messaging Mobile â€” Conversations",
+                                                     "sourceScreen":  "projects/18444389214428372030/screens/node_7962215655258374661",
+                                                     "width":  390,
+                                                     "height":  884,
+                                                     "canvasPosition":  {
+                                                                            "x":  3820,
+                                                                            "y":  2781
+                                                                        },
+                                                     "type":  "SCREEN_INSTANCE"
+                                                 },
+                    "node_12808106825418126466":  {
+                                                      "id":  "node_12808106825418126466",
+                                                      "label":  "Messaging Mobile â€” Chat",
+                                                      "sourceScreen":  "projects/18444389214428372030/screens/node_12808106825418126466",
+                                                      "width":  390,
+                                                      "height":  884,
+                                                      "canvasPosition":  {
+                                                                             "x":  4310,
+                                                                             "y":  2781
+                                                                         },
+                                                      "type":  "SCREEN_INSTANCE"
+                                                  },
+                    "node_1665384609333731035":  {
+                                                     "id":  "node_1665384609333731035",
+                                                     "label":  "Post Composer (Desktop)",
+                                                     "sourceScreen":  "projects/18444389214428372030/screens/node_1665384609333731035",
+                                                     "width":  1280,
+                                                     "height":  1024,
+                                                     "canvasPosition":  {
+                                                                            "x":  1060,
+                                                                            "y":  4763
+                                                                        },
+                                                     "type":  "SCREEN_INSTANCE"
+                                                 },
+                    "node_7226470698650998790":  {
+                                                     "id":  "node_7226470698650998790",
+                                                     "label":  "Post Composer (Mobile)",
+                                                     "sourceScreen":  "projects/18444389214428372030/screens/node_7226470698650998790",
+                                                     "width":  390,
+                                                     "height":  884,
+                                                     "canvasPosition":  {
+                                                                            "x":  2440,
+                                                                            "y":  4763
+                                                                        },
+                                                     "type":  "SCREEN_INSTANCE"
+                                                 }
+                },
+    "referenceLimitations":  {
+                                 "perScreenScreenshotAssets":  "Unavailable from Stitch MCP (screenshot metadata returned empty)",
+                                 "projectThumbnailAvailable":  true,
+                                 "htmlFallback":  "Render downloaded Stitch screen HTML for visual comparison"
+                             }
+}

@@ -1,0 +1,446 @@
+﻿<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Maya Lin (@mayalin) — TheBOOK</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="87d6f18af02050e0===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'vermilion': '#D94A36',
+        'light-primary': '#AD2B1B',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#D94A36',
+        'light-on-primary-container': '#101010',
+        'light-secondary': '#536348',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#D6E8C5',
+        'light-on-secondary-container': '#26341D',
+        'light-tertiary': '#406072',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#C6E7FD',
+        'light-on-tertiary-container': '#113445',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F7F4ED',
+        'light-on-background': '#24231F',
+        'light-surface': '#F7F4ED',
+        'light-surface-dim': '#E8E3D8',
+        'light-surface-bright': '#FDFBF7',
+        'light-surface-container-lowest': '#FDFBF7',
+        'light-surface-container-low': '#F1EDE4',
+        'light-surface-container': '#EAE5DA',
+        'light-surface-container-high': '#E2DDD1',
+        'light-surface-container-highest': '#D8D3C6',
+        'light-on-surface': '#24231F',
+        'light-surface-variant': '#E6E0D4',
+        'light-on-surface-variant': '#56544C',
+        'light-outline': '#78756C',
+        'light-outline-variant': '#D4CEC2',
+        'light-inverse-surface': '#24231F',
+        'light-inverse-on-surface': '#F7F4ED',
+        'light-inverse-primary': '#FFB4A7',
+        'dark-primary': '#FFB4A7',
+        'dark-on-primary': '#680300',
+        'dark-primary-container': '#D94A36',
+        'dark-on-primary-container': '#101010',
+        'dark-secondary': '#BACCAB',
+        'dark-on-secondary': '#26341D',
+        'dark-secondary-container': '#3C4B31',
+        'dark-on-secondary-container': '#D6E8C5',
+        'dark-tertiary': '#AACBE1',
+        'dark-on-tertiary': '#113445',
+        'dark-tertiary-container': '#2A4B5C',
+        'dark-on-tertiary-container': '#E3F3FF',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#181714',
+        'dark-on-background': '#EDE9DF',
+        'dark-surface': '#181714',
+        'dark-surface-dim': '#12110E',
+        'dark-surface-bright': '#2F2E28',
+        'dark-surface-container-lowest': '#12110E',
+        'dark-surface-container-low': '#1F1E1A',
+        'dark-surface-container': '#262520',
+        'dark-surface-container-high': '#2F2E28',
+        'dark-surface-container-highest': '#3A3832',
+        'dark-on-surface': '#EDE9DF',
+        'dark-surface-variant': '#35332D',
+        'dark-on-surface-variant': '#B5B0A4',
+        'dark-outline': '#8C877C',
+        'dark-outline-variant': '#38362F',
+        'dark-inverse-surface': '#EDE9DF',
+        'dark-inverse-on-surface': '#24231F',
+        'dark-inverse-primary': '#AD2B1B',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '2px',
+        'DEFAULT': '4px',
+        'md': '6px',
+        'lg': '8px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Newsreader"', 'sans-serif'],
+        'headline': ['"Newsreader"', 'sans-serif'],
+        'title': ['"Lato"', 'sans-serif'],
+        'body': ['"Lato"', 'sans-serif'],
+        'label': ['"Lato"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['30px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '500' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '500' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['16px', { lineHeight: '25px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '700' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '700' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,400;0,700;1,400&amp;family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..600&amp;family=Spline+Sans+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased">
+
+  <div class="min-h-screen max-w-[1320px] mx-auto px-gutter-md lg:px-gutter-lg grid grid-cols-1 lg:grid-cols-[224px_minmax(0,1fr)] gap-gutter-xl items-start">
+
+    <!-- LEFT: Shared Navigation Rail (verbatim shell, Profile active) -->
+    <aside class="hidden lg:flex sticky top-0 min-h-screen py-gutter-lg flex-col justify-between">
+      <div class="flex flex-col gap-gutter-xl">
+        <a href="#top" class="flex flex-col gap-gutter-xs group">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="font-display text-headline-lg tracking-tight text-light-on-surface dark:text-dark-on-surface">THEBOOK</span>
+            <span class="w-2 h-2 rounded-full bg-vermilion inline-block" aria-hidden="true"></span>
+          </div>
+          <span class="font-mono text-mono-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">Campus Gazette · Vol. IV</span>
+        </a>
+
+        <nav aria-label="Primary navigation" class="flex flex-col gap-gutter-xs">
+          <a href="#home" class="flex items-center gap-gutter-md px-gutter-sm py-gutter-sm rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]">newspaper</span>
+            <span>Home</span>
+          </a>
+          <a href="#explore" class="flex items-center gap-gutter-md px-gutter-sm py-gutter-sm rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]">explore</span>
+            <span>Explore</span>
+          </a>
+          <a href="#communities" class="flex items-center gap-gutter-md px-gutter-sm py-gutter-sm rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]">groups</span>
+            <span>Communities</span>
+          </a>
+          <a href="#study" class="flex items-center gap-gutter-md px-gutter-sm py-gutter-sm rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]">menu_book</span>
+            <span>Study</span>
+          </a>
+          <a href="#opportunities" class="flex items-center gap-gutter-md px-gutter-sm py-gutter-sm rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]">work_outline</span>
+            <span>Opportunities</span>
+          </a>
+          <a href="#messages" class="flex items-center justify-between px-gutter-sm py-gutter-sm rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low font-label text-label-lg transition-colors duration-state-change">
+            <span class="flex items-center gap-gutter-md">
+              <span class="material-symbols-outlined text-[20px]">chat_bubble_outline</span>
+              <span>Messages</span>
+            </span>
+            <span class="font-mono text-mono-sm px-gutter-xs rounded bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface tabular-nums">3</span>
+          </a>
+          <a href="#notifications" class="flex items-center justify-between px-gutter-sm py-gutter-sm rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low font-label text-label-lg transition-colors duration-state-change">
+            <span class="flex items-center gap-gutter-md">
+              <span class="material-symbols-outlined text-[20px]">notifications</span>
+              <span>Notifications</span>
+            </span>
+            <span class="w-2 h-2 rounded-full bg-vermilion" aria-label="Unread notifications"></span>
+          </a>
+          <a href="#profile" aria-current="page" class="flex items-center gap-gutter-md px-gutter-sm py-gutter-sm rounded text-light-primary dark:text-dark-primary bg-light-surface-container-low dark:bg-dark-surface-container-low font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: &#39;FILL&#39; 1;">person</span>
+            <span>Profile</span>
+          </a>
+        </nav>
+
+        <!-- COMPONENT: button-with-icon -->
+        <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg transition-colors duration-state-change ease-state-change hover:opacity-90">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">edit_square</span>
+          <span data-design-text-token="label-lg">Write dispatch</span>
+        </button>
+      </div>
+
+      <div class="pt-gutter-lg border-t border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-gutter-sm">
+        <div class="flex items-center gap-gutter-sm min-w-0">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCBduFq-GPQ-871X5UhLKFOeFg7ISj4B9XzlYGSZ5ytkGdb0f6S01J7biMXDxIFcvV4cuIau8xYdU49kfSceVMkds8Biv_4k1oNAm9l2oG-AgKbva92mY280NovbzPnvfJufrbAyJPZ401GgfQV5d-JfPD6CeFoj-EiiMhFElGHOxCPVWx-DPchkRMLdF6IpMDD_JsGYCZnOKy7oDNWWdsRHJPB8LHMKhnCIsBHqt4KNNvA9_8qm8XSbIFs1-brLrg" alt="Maya Lin" class="w-8 h-8 rounded-full object-cover border border-light-outline-variant dark:border-dark-outline-variant shrink-0" data-stitch-original-src="9421ef4a9cd1617c===../../images/avatar_maya.jpg">
+          <div class="flex flex-col min-w-0">
+            <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface truncate">Maya Lin</span>
+            <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">@mayalin</span>
+          </div>
+        </div>
+        <button id="theme-toggle" type="button" aria-label="Toggle dark ink theme" class="inline-flex items-center justify-center w-8 h-8 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px]">contrast</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- MAIN: Personal Editorial Profile Page -->
+    <main class="min-h-screen lg:border-l border-light-outline-variant dark:border-dark-outline-variant lg:pl-gutter-xl py-gutter-lg flex flex-col gap-gutter-xl">
+
+      <!-- Editorial Cover & Masthead Header -->
+      <section class="flex flex-col gap-gutter-lg pb-gutter-xl border-b border-light-outline-variant dark:border-dark-outline-variant">
+        <div class="relative">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrD5a-bpt3PzQU2WdVXqbB5PK9QsvI0CXBfQsbhdgEmxxSSXzV4Tj8B5wBgKuNJZBMx3Acbm9DnsYLhChQKX8hnBcgxNCqQSgAuBis0D44JaNsHps12G1IDp8-gSS6iQJEHI-uu7Gr6VQ8HF0r42kqjhQ1nn6triR58lacX1xsTwgvF2PmJ_Ef0z1SvElX6_mfVI-VrhrtVU1WBSLjOpNYRQ0tPw2nyMzizQHK2es3eL7RwWPV_s48cyzQNCXA2N8-mwev_WqzSc" alt="Maya Lin architecture drafting desk with basswood scale model" class="w-full h-56 object-cover rounded-sm border border-light-outline-variant dark:border-dark-outline-variant" data-stitch-original-src="3ec46cecdb5b5b67===../../images/profile_cover_maya.jpg">
+          <span class="font-mono text-mono-sm uppercase px-gutter-sm py-gutter-xs rounded-sm bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant absolute bottom-gutter-md right-gutter-md">
+            STUDIO DESK · AVERY 408
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-[112px_minmax(0,1fr)_auto] gap-gutter-lg items-start">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCBduFq-GPQ-871X5UhLKFOeFg7ISj4B9XzlYGSZ5ytkGdb0f6S01J7biMXDxIFcvV4cuIau8xYdU49kfSceVMkds8Biv_4k1oNAm9l2oG-AgKbva92mY280NovbzPnvfJufrbAyJPZ401GgfQV5d-JfPD6CeFoj-EiiMhFElGHOxCPVWx-DPchkRMLdF6IpMDD_JsGYCZnOKy7oDNWWdsRHJPB8LHMKhnCIsBHqt4KNNvA9_8qm8XSbIFs1-brLrg" alt="Maya Lin portrait" class="w-28 h-28 rounded-sm object-cover border border-light-outline-variant dark:border-dark-outline-variant" data-stitch-original-src="9421ef4a9cd1617c===../../images/avatar_maya.jpg">
+
+          <div class="flex flex-col gap-gutter-sm">
+            <div class="flex flex-wrap items-baseline gap-gutter-md">
+              <h1 class="font-display text-display-lg text-light-on-surface dark:text-dark-on-surface">Maya Lin</h1>
+              <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">@mayalin</span>
+            </div>
+            <div class="font-mono text-mono-sm uppercase text-light-primary dark:text-dark-primary">
+              SCHOOL OF ARCHITECTURE · B.ARCH ’26 · DARKROOM CO-OP
+            </div>
+            <p class="font-body text-body-lg text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-prose text-pretty">
+              Designing timber pavilions by day, printing 35mm contact sheets and risograph zines by night. Obsessed with adaptive reuse, public courtyards, and cheap filter coffee.
+            </p>
+            <div class="flex flex-wrap items-center gap-gutter-lg pt-gutter-xs font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">
+              <span><strong>342</strong> <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant">FOLLOWERS</span></span>
+              <span><strong>188</strong> <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant">FOLLOWING</span></span>
+              <span><strong>47</strong> <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant">DISPATCHES</span></span>
+              <span class="text-light-outline-variant dark:text-dark-outline-variant" aria-hidden="true">|</span>
+              <a href="#portfolio" class="text-light-primary dark:text-dark-primary hover:underline">mayalin.arch</a>
+              <a href="#arena" class="text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface">are.na/maya-lin</a>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-gutter-sm">
+            <button id="follow-btn" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg whitespace-nowrap transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px]">person_add</span>
+              <span>Follow</span>
+            </button>
+            <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface font-label text-label-lg whitespace-nowrap hover:border-light-outline">
+              <span class="material-symbols-outlined text-[18px]">mail</span>
+              <span>Message</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Two-Column Editorial Body -->
+      <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] gap-gutter-xl items-start">
+
+        <!-- Left Main Column: Pinned, Tabs, Projects, Dispatches -->
+        <div class="flex flex-col gap-gutter-xl">
+
+          <!-- Pinned Dispatch -->
+          <article class="bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-sm p-gutter-lg flex flex-col gap-gutter-md">
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <span class="inline-flex items-center gap-gutter-xs font-mono text-mono-sm uppercase text-light-primary dark:text-dark-primary">
+                <span class="material-symbols-outlined text-[16px]">keep</span>
+                <span>PINNED DISPATCH</span>
+              </span>
+              <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">NOV 28</span>
+            </header>
+            <div class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_220px] gap-gutter-md items-center">
+              <div class="flex flex-col gap-gutter-sm">
+                <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+                  4:15 p.m. outside Avery Hall before the rain
+                </h2>
+                <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
+                  Shot on Kodak Portra 400, hand-developed in the student darkroom. Printing 20 risograph posters for Thursday’s Zine Fair.
+                </p>
+              </div>
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrDQKSQ6BXYnVIsWK_nzfZxtp6Ih0kN8X-OoQMbEVTNUcVQBYsYOpjHD4jiB14MtHrGenyI1QxFK1ki7zlC3Q05M2n0ccNPmOjEGhqK7U9xFDUCS4_t6A_zHSVDYC1e6lfVS9K2IJVUYndBBHEKZ8RS8Tw8BJVG6s8K-4THmET8jGiD4ukt8FxX3LUrmAWqkOCuPDLky0eaqOaKebyL_y_xmhaAYcw25szjIQe0AHz2KyZQkWATPLz284S50s6lVvOb-sFHSY5ziB-g" alt="Avery Hall courtyard in golden afternoon light" class="w-full aspect-video object-cover rounded-sm border border-light-outline-variant dark:border-dark-outline-variant" data-stitch-original-src="a3d6eeb33071ef32===../../images/post_photojournalism.jpg">
+            </div>
+          </article>
+
+          <!-- Section Tabs -->
+          <div role="tablist" aria-label="Profile sections" class="flex items-center gap-gutter-lg border-b border-light-outline-variant dark:border-dark-outline-variant">
+            <button role="tab" aria-selected="true" class="pb-gutter-sm border-b-2 border-light-primary dark:border-dark-primary text-light-on-surface dark:text-dark-on-surface font-label text-label-lg whitespace-nowrap">
+              Projects &amp; Work
+            </button>
+            <button role="tab" aria-selected="false" class="pb-gutter-sm border-b-2 border-transparent text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg whitespace-nowrap">
+              Dispatches
+            </button>
+            <button role="tab" aria-selected="false" class="pb-gutter-sm border-b-2 border-transparent text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg whitespace-nowrap">
+              Achievements
+            </button>
+            <button role="tab" aria-selected="false" class="pb-gutter-sm border-b-2 border-transparent text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg whitespace-nowrap">
+              Reading List
+            </button>
+          </div>
+
+          <!-- Selected Projects -->
+          <section class="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg items-stretch">
+            <article class="flex flex-col gap-gutter-sm border-b border-light-outline-variant dark:border-dark-outline-variant pb-gutter-lg">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrDPdy3p9pYe7tJJBlhZq9Fjd7qK_jKBe9YhOMRr0QGWZywG1wwyo-nPNsOJ8RDO1Nlb-S1NPrgIPwfwcVpqmeDdfcTr-thwgE5yvmrTK5zHgmy3nTvdC8aYECxOOUdgawHrdb-vkhOpqVG6be7zxVJ5ZqStIopx6f9d-lhaowBewkcji_6EGlNJbV_u8ejBs-X7cTP-1FUgG3sknJ9FGpZc-NMTA6A99a1M0RHCOYU7R3PpNl-G5NOd1Pxxs4Ikhi-_yJnfLQ" alt="Timber courtyard pavilion scale model" class="w-full aspect-[4/3] object-cover rounded-sm border border-light-outline-variant dark:border-dark-outline-variant" data-stitch-original-src="5dbfc1c7075bf7f3===../../images/project_pavilion.jpg">
+              <div class="flex items-center justify-between pt-gutter-xs">
+                <span class="font-mono text-mono-sm uppercase text-light-primary dark:text-dark-primary">STUDIO IV</span>
+                <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">FALL 2026</span>
+              </div>
+              <h3 class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface">
+                Modular Timber Courtyard Pavilion
+              </h3>
+              <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant text-balance">
+                1:20 basswood and cedar joinery study for a zero-fastener student reading shelter on North Quad.
+              </p>
+            </article>
+
+            <article class="flex flex-col gap-gutter-sm border-b border-light-outline-variant dark:border-dark-outline-variant pb-gutter-lg">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrAdyMtLUoZtk5uUSCBE5yxOcfpSyG5hozD1aVF3q4GZKDT8cWI-ncsZY28Vsi1gb4gBvv8ycJ79j_uAp4kY-AgQ_ZygQsg7vuGHYxX_2koTU_NMdPxjbheqHBDXjk70f3RkW2MUWZb12gk7vI6M2v9AacqtJT5G3_Hsi_Hz-eS2BkCrp7nazIdT2cAXQ4PH0h0wG8We-BJrppB8NqHlhrn6CshkqPtDLn13uciNHWrDRbemUepRiS0KuTRHQqo-otQ" alt="Open risograph architecture zine" class="w-full aspect-[4/3] object-cover rounded-sm border border-light-outline-variant dark:border-dark-outline-variant" data-stitch-original-src="504f7a245b050070===../../images/project_zine.jpg">
+              <div class="flex items-center justify-between pt-gutter-xs">
+                <span class="font-mono text-mono-sm uppercase text-light-secondary dark:text-dark-secondary">PUBLICATION</span>
+                <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">ISSUE 04</span>
+              </div>
+              <h3 class="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface">
+                Avery Risograph: Edges of Campus
+              </h3>
+              <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                48-page two-color risograph anthology of student essays, field sketches, and darkroom contact sheets.
+              </p>
+            </article>
+          </section>
+
+          <!-- Recent Dispatch -->
+          <article class="flex flex-col gap-gutter-sm pb-gutter-lg border-b border-light-outline-variant dark:border-dark-outline-variant">
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-mono-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">STUDIO NOTE · 2D AGO</span>
+              <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">24 REPLIES</span>
+            </div>
+            <h3 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+              Why hand-drafted section cuts still beat early Rhino renders
+            </h3>
+            <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-prose">
+              When you draw a wall thickness in 2B graphite on vellum, you notice immediately where daylight actually enters a room. Digital models let you hide bad proportions behind nice skies.
+            </p>
+          </article>
+
+        </div>
+
+        <!-- Right Marginalia Column: Interests, Skills, Achievements, Activity -->
+        <aside class="flex flex-col gap-gutter-xl lg:border-l border-light-outline-variant dark:border-dark-outline-variant lg:pl-gutter-lg">
+
+          <!-- Interests -->
+          <section class="flex flex-col gap-gutter-sm">
+            <h2 class="font-mono text-mono-sm uppercase text-light-on-surface dark:text-dark-on-surface pb-gutter-xs border-b border-light-outline-variant dark:border-dark-outline-variant">
+              Interests
+            </h2>
+            <div class="flex flex-wrap gap-gutter-xs pt-gutter-xs">
+              <span class="font-mono text-mono-sm px-gutter-sm py-gutter-xs rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low">Timber Joinery</span>
+              <span class="font-mono text-mono-sm px-gutter-sm py-gutter-xs rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low">35mm Darkroom</span>
+              <span class="font-mono text-mono-sm px-gutter-sm py-gutter-xs rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low">Risograph</span>
+              <span class="font-mono text-mono-sm px-gutter-sm py-gutter-xs rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low">Civic Transit</span>
+            </div>
+          </section>
+
+          <!-- Skills -->
+          <section class="flex flex-col gap-gutter-sm">
+            <h2 class="font-mono text-mono-sm uppercase text-light-on-surface dark:text-dark-on-surface pb-gutter-xs border-b border-light-outline-variant dark:border-dark-outline-variant">
+              Skills &amp; Tools
+            </h2>
+            <ul class="flex flex-col gap-gutter-xs font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              <li class="flex justify-between"><span>Rhino 3D &amp; Grasshopper</span><span class="font-mono text-mono-sm">4 YRS</span></li>
+              <li class="flex justify-between"><span>Woodshop &amp; CNC Mill</span><span class="font-mono text-mono-sm">3 YRS</span></li>
+              <li class="flex justify-between"><span>Editorial InDesign</span><span class="font-mono text-mono-sm">3 YRS</span></li>
+            </ul>
+          </section>
+
+          <!-- Achievements -->
+          <section class="flex flex-col gap-gutter-sm">
+            <h2 class="font-mono text-mono-sm uppercase text-light-on-surface dark:text-dark-on-surface pb-gutter-xs border-b border-light-outline-variant dark:border-dark-outline-variant">
+              Achievements
+            </h2>
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="flex flex-col">
+                <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Dean’s Studio Prize</span>
+                <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">ARCHITECTURE · SPRING ’25</span>
+              </div>
+              <div class="flex flex-col">
+                <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Student Press Micro-Grant</span>
+                <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">ARTS COUNCIL · FALL ’25</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Activity Highlights -->
+          <section class="flex flex-col gap-gutter-sm">
+            <h2 class="font-mono text-mono-sm uppercase text-light-on-surface dark:text-dark-on-surface pb-gutter-xs border-b border-light-outline-variant dark:border-dark-outline-variant">
+              Activity Highlights
+            </h2>
+            <ul class="flex flex-col gap-gutter-sm font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              <li>Replied to <strong class="text-light-on-surface dark:text-dark-on-surface">Dev Patel</strong> on LoopWatch bus stops</li>
+              <li>Published <strong class="text-light-on-surface dark:text-dark-on-surface">Issue 04</strong> in Zine Collective</li>
+            </ul>
+          </section>
+
+        </aside>
+
+      </div>
+
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const btn = document.getElementById('theme-toggle');
+      if (btn) {
+        btn.addEventListener('click', function () {
+          document.documentElement.classList.toggle('dark');
+        });
+      }
+      const followBtn = document.getElementById('follow-btn');
+      if (followBtn) {
+        followBtn.addEventListener('click', function () {
+          const isFollowing = followBtn.getAttribute('data-following') === 'true';
+          followBtn.setAttribute('data-following', isFollowing ? 'false' : 'true');
+          followBtn.querySelector('span:last-child').textContent = isFollowing ? 'Follow' : 'Following';
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>
+
