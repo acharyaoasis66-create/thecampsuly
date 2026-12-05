@@ -55,7 +55,7 @@ The mobile CSS applies across the full `max-width: 700px` range, including the r
 - Login, signup, recovery, reset, and onboarding headers share a small interactive Campusly orbit mark, representing students connected around a campus.
 - No Three.js/React Three Fiber dependency, model, texture, asset request, or continuous animation loop was added. Both visuals have useful static CSS fallbacks, and transforms are disabled for reduced-motion preferences. The effect therefore adds no 3D asset download or WebGL context cost.
 - Message threads show a short-lived animated typing indicator from authenticated conversation members. Typing broadcasts contain no draft text, expire automatically, and are authorized by the private Realtime-topic policies in `20261205195000_typing_and_avatar_storage.sql`.
-- Onboarding now allows an optional JPG, PNG, or WebP profile photo (up to 3 MB), previews it before saving, and shows saved photos in direct-message rows and headers. A dedicated user-folder storage policy limits uploads and deletes to the owner.
+- Onboarding allows an optional JPG, PNG, or WebP profile photo (up to 3 MB), previews it before saving, and shows saved photos in direct-message rows and headers. The browser uploads image bytes directly to authenticated Supabase Storage under the existing owner-folder RLS policy; the Server Action receives and validates only the resulting user-scoped storage path, avoiding Next's 1 MB Server Action body limit. Failed profile saves clean up the new upload.
 
 ## 5. Messages inbox visual polish
 
@@ -68,7 +68,8 @@ The mobile CSS applies across the full `max-width: 700px` range, including the r
 - A shared route-entry treatment now brings authenticated pages, account screens, and the landing page in with a restrained stagger and ambient campus accent. Lists and cards gain subtle hover lift and pressed feedback without adding a runtime animation dependency.
 - Selected post reactions now have stronger contrast and a clear “Liked” label. The comment count opens the comments, while the reaction summary opens an accessible per-type breakdown instead of hiding lower-frequency reactions.
 - The reaction breakdown now dismisses on outside click or Escape, returns keyboard focus to its trigger on Escape, and the comment action’s visible label matches its expanded state.
-- Pip, a small campus-bird buddy, now floats above mobile navigation and opens a page-aware tip with a useful shortcut. It uses inline SVG and CSS-only motion, respects reduced-motion preferences, closes on outside click or Escape, and stays out of message threads.
+- Pip is now a front-facing, lantern-tipped campus bird with leaf-like wings, a bright face, orbit details, and layered SVG depth. It bobs and blinks, flutters its wings on hover, and opens a page-aware tip when tapped. Dragging Pip with a mouse or finger makes him follow within the viewport; he says “Where are we going for a ride?”, flaps while being carried, then says “Wheee! Back to my spot.” as he spins back to his exact starting position. A short drag threshold preserves ordinary taps. The movement uses Pointer Events and CSS only, with no 3D runtime or asset download; reduced-motion settings disable the animations. On desktop Pip floats at the lower-right; at tablet widths he sits in the navigation rail; on phones his 40px trigger floats 6px above and centered on the Create Post button. The tip opens above Pip, leaving the post button and bottom navigation clear. Pip remains hidden on message threads and the mobile messages inbox.
+- The original mobile collision came from the Create Post button and mascot sharing the same bottom-right position. Pip now has its own compact fixed slot above the plus button; the 52px post target remains unobstructed and higher in the stacking order.
 - The profile-photo picker layers a real, transparent file input over its visible label control. This preserves native user-gesture behavior, avoids desktop browser differences caused by hidden input styling, and remains keyboard accessible.
 
 ## 6. Before-and-after measurements
@@ -91,16 +92,18 @@ Measurements are intentionally not fabricated. In development, the browser conso
 - ESLint passed on all modified TypeScript/TSX files.
 - `git diff --check` passed.
 - Desktop browser check at 1440px: clicking the profile-photo control opened the native file chooser. It was dismissed without selecting a file or changing profile data.
+- Root-cause check: the browser console showed the selected image being posted to `/onboarding` inside a Server Action and rejected above 1 MB, before the app's 3 MB check could run. The upload path now sends image bytes directly to Supabase Storage; no live profile save was performed during this fix to avoid changing account data.
 - Browser check at 375x812: the conversation route rendered its shared page stage; the composer and 48px-high Send button were visible above the mobile navigation.
 - Authenticated feed check: opening comments loaded two existing comments; the current user's own post reaction toggled off/on, persisted across reloads, and was restored to its original state.
 - Authenticated feed check: clicking the displayed comment count expanded its two comments; clicking the reaction summary opened the reaction type/count breakdown.
 - Dismissal check: Escape and outside interaction close the reaction breakdown; the comment count toggles its expanded state and the action label updates to “Hide comments” while open.
-- Mascot check at 375x812: the tip card stays within the viewport and its trigger clears the mobile navigation; outside click and Escape both dismiss it.
+- Mascot/Post check at 320, 360, 375, 390, 412, and 430px: Pip stays fully in view, centered 6px above the plus button; a center-point hit test confirms the button remains clickable. At 320, 375, and 430px, the opened tip stays in the viewport and clears the plus button and bottom navigation. Escape dismisses the tip, and the post button opens the composer. Tablet checks at 768 and 1024px and desktop at 1440px confirmed Pip's trigger is usable and its open tip stays within the viewport.
+- Pip drag checks: mouse drag at 390px and touch-pointer emulation at 320px moved him across the screen, including toward the top-left edge. The pickup and return messages appeared in order, the speech bubble stayed in view, and his final bounds exactly matched his starting position. Reduced-motion mode removes the animation and still returns Pip home. A normal tap still opens the campus tip, Escape closes it, and the Create Post center remains clickable after Pip returns. Real-device testing remains to be verified.
 - RLS behavior was inspected in the existing messaging policies; the application continues to rely on them.
 
 ### Not run
 
-- The full requested 320/360/375/390/412/430px browser matrix; tablet layouts; opening the real mobile keyboard; long-history scroll testing.
+- The full messaging-layout viewport matrix, tablet messaging layouts, opening the real mobile keyboard, and long-history scroll testing. The six mobile widths above were checked specifically for mascot/Create Post placement.
 - Selecting an image and saving it to Supabase from desktop; the desktop chooser was tested without uploading or modifying the signed-in profile.
 - Two-account send/receive, rapid-send, retry after a real network failure, disconnect/reconnect, ordering, duplicate, or live notification tests.
 - Signup, verification, existing-account login, invalid credentials, password recovery, expired recovery link, session expiry, and account-switching tests against Supabase.

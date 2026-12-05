@@ -4,17 +4,24 @@ import { startTransition, useActionState, useEffect, useState, type ChangeEvent,
 import { ArrowUpRight, ImagePlus } from "lucide-react";
 import type { FormState } from "../actions";
 import { Avatar } from "@/app/components/avatar";
+import { createClient as createBrowserClient } from "@/lib/supabase/browser";
 
-const avatarTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
+const avatarExtensions: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+};
 const avatarSizeLimit = 3 * 1024 * 1024;
 
 export function OnboardingForm({
   action,
   initialProfile,
   isEditing,
+  userId,
 }: {
   action: (state: FormState, formData: FormData) => Promise<FormState>;
   isEditing: boolean;
+  userId: string;
   initialProfile: {
     username: string;
     full_name: string;
@@ -31,10 +38,39 @@ export function OnboardingForm({
   const [state, formAction, pending] = useActionState<FormState, FormData>(action, {});
   const [avatarPreview, setAvatarPreview] = useState(initialProfile.avatar_url);
   const [avatarError, setAvatarError] = useState("");
+  const [selectedAvatar, setSelectedAvatar] = useState<File | null>(null);
+  const [avatarUploading, setAvatarUploading] = useState(false);
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
+    setAvatarError("");
+
+    if (selectedAvatar) {
+      setAvatarUploading(true);
+      try {
+        const path = `${userId}/profile/${crypto.randomUUID()}.${avatarExtensions[selectedAvatar.type]}`;
+        const { error: uploadError } = await createBrowserClient()
+          .storage.from("campusly-avatars")
+          .upload(path, selectedAvatar, {
+            contentType: selectedAvatar.type,
+            cacheControl: "3600",
+            upsert: false,
+          });
+        if (uploadError) {
+          throw new Error(uploadError.message);
+        }
+        formData.set("avatarPath", path);
+      } catch (uploadError) {
+        setAvatarError(uploadError instanceof Error
+          ? `Could not upload your profile picture: ${uploadError.message}`
+          : "Could not upload your profile picture. Please try again.");
+        return;
+      } finally {
+        setAvatarUploading(false);
+      }
+    }
+
     startTransition(() => formAction(formData));
   }
 
@@ -47,18 +83,21 @@ export function OnboardingForm({
     const file = event.currentTarget.files?.[0];
     setAvatarError("");
     if (!file) return;
-    if (!avatarTypes.has(file.type)) {
+    if (!avatarExtensions[file.type]) {
       setAvatarError("Choose a JPG, PNG, or WebP image.");
       event.currentTarget.value = "";
+      setSelectedAvatar(null);
       setAvatarPreview(initialProfile.avatar_url);
       return;
     }
     if (file.size > avatarSizeLimit) {
       setAvatarError("Choose an image smaller than 3 MB.");
       event.currentTarget.value = "";
+      setSelectedAvatar(null);
       setAvatarPreview(initialProfile.avatar_url);
       return;
     }
+    setSelectedAvatar(file);
     setAvatarPreview(URL.createObjectURL(file));
   }
 
@@ -83,11 +122,10 @@ export function OnboardingForm({
             <input
               className="profile-avatar-input"
               type="file"
-              name="avatar"
               accept="image/jpeg,image/png,image/webp"
               aria-describedby="profile-avatar-help"
               onChange={chooseAvatar}
-              disabled={pending}
+              disabled={pending || avatarUploading}
             />
           </label>
           <small id="profile-avatar-help">JPG, PNG, or WebP · up to 3 MB. Your photo is shown with your profile.</small>
@@ -128,8 +166,8 @@ export function OnboardingForm({
         </label>
       </details>
       {state.error && <p className="form-message form-error" role="alert">{state.error}</p>}
-      <button className="button button-signal auth-submit" type="submit" disabled={pending}>
-        {pending ? "Saving…" : isEditing ? "Save profile" : "Create my profile"} <ArrowUpRight size={16} />
+      <button className="button button-signal auth-submit" type="submit" disabled={pending || avatarUploading}>
+        {avatarUploading ? "Uploading photo…" : pending ? "Saving…" : isEditing ? "Save profile" : "Create my profile"} <ArrowUpRight size={16} />
       </button>
     </form>
   );

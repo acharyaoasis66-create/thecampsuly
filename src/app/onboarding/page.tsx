@@ -34,6 +34,7 @@ export default async function OnboardingPage() {
         <OnboardingForm
           action={saveOnboarding}
           isEditing={Boolean(profile)}
+          userId={user.id}
           initialProfile={profile ?? {
             username: "",
             full_name: String(user.user_metadata.full_name ?? ""),

@@ -164,6 +164,7 @@ export function AppShell({
             ))}
           </nav>
           <PostComposer userId={profile.id} isPublic={profile.is_public} />
+          <CampuslyBuddy pathname={pathname} key={pathname} />
           <div className="rail-bottom">
             <ThemeToggle />
             <Link className="profile-link" href={`/profile/${profile.username}`} aria-label={`View profile, ${profile.full_name}`}>
@@ -215,7 +216,6 @@ export function AppShell({
             <UserRound size={18} /><span>Profile</span>
           </Link>
         </nav>
-        <CampuslyBuddy pathname={pathname} key={pathname} />
         {activePendingRoute && (
           <div className="navigation-feedback" role="status" aria-live="polite">
             Opening {activePendingRoute.label}
