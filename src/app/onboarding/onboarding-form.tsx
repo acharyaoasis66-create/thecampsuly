@@ -79,15 +79,15 @@ export function OnboardingForm({
           <strong>Your profile picture <span className="optional-label">Optional</span></strong>
           <small>A familiar face makes it easier for your campus to find you.</small>
           <label className="button button-outline profile-avatar-button">
-            <ImagePlus size={15} /> Choose a photo
+            <ImagePlus size={15} /> <span>Choose a photo</span>
             <input
-              id="profile-avatar"
-              className="visually-hidden"
+              className="profile-avatar-input"
               type="file"
               name="avatar"
               accept="image/jpeg,image/png,image/webp"
               aria-describedby="profile-avatar-help"
               onChange={chooseAvatar}
+              disabled={pending}
             />
           </label>
           <small id="profile-avatar-help">JPG, PNG, or WebP · up to 3 MB. Your photo is shown with your profile.</small>

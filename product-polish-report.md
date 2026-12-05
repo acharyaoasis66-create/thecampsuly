@@ -64,6 +64,12 @@ The mobile CSS applies across the full `max-width: 700px` range, including the r
 - Connection health and unread totals are visible at a glance. Conversation rows have improved hierarchy, clearer group/pinned context, stronger unread emphasis, and calmer hover feedback.
 - Empty and search-no-result states guide the next useful action without showing fabricated conversations or people.
 - Styling follows the existing palette and reduces motion for users who request it.
+- The conversation view has a brief arrival motion for new bubbles, tactile send/retry controls, clearer focus feedback, and a reduced-motion-safe typing indicator.
+- A shared route-entry treatment now brings authenticated pages, account screens, and the landing page in with a restrained stagger and ambient campus accent. Lists and cards gain subtle hover lift and pressed feedback without adding a runtime animation dependency.
+- Selected post reactions now have stronger contrast and a clear “Liked” label. The comment count opens the comments, while the reaction summary opens an accessible per-type breakdown instead of hiding lower-frequency reactions.
+- The reaction breakdown now dismisses on outside click or Escape, returns keyboard focus to its trigger on Escape, and the comment action’s visible label matches its expanded state.
+- Pip, a small campus-bird buddy, now floats above mobile navigation and opens a page-aware tip with a useful shortcut. It uses inline SVG and CSS-only motion, respects reduced-motion preferences, closes on outside click or Escape, and stays out of message threads.
+- The profile-photo picker layers a real, transparent file input over its visible label control. This preserves native user-gesture behavior, avoids desktop browser differences caused by hidden input styling, and remains keyboard accessible.
 
 ## 6. Before-and-after measurements
 
@@ -84,17 +90,23 @@ Measurements are intentionally not fabricated. In development, the browser conso
 - Source TypeScript check passed with a temporary config that excludes stale generated `.next` files.
 - ESLint passed on all modified TypeScript/TSX files.
 - `git diff --check` passed.
+- Desktop browser check at 1440px: clicking the profile-photo control opened the native file chooser. It was dismissed without selecting a file or changing profile data.
+- Browser check at 375x812: the conversation route rendered its shared page stage; the composer and 48px-high Send button were visible above the mobile navigation.
+- Authenticated feed check: opening comments loaded two existing comments; the current user's own post reaction toggled off/on, persisted across reloads, and was restored to its original state.
+- Authenticated feed check: clicking the displayed comment count expanded its two comments; clicking the reaction summary opened the reaction type/count breakdown.
+- Dismissal check: Escape and outside interaction close the reaction breakdown; the comment count toggles its expanded state and the action label updates to “Hide comments” while open.
+- Mascot check at 375x812: the tip card stays within the viewport and its trigger clears the mobile navigation; outside click and Escape both dismiss it.
 - RLS behavior was inspected in the existing messaging policies; the application continues to rely on them.
-- No browser session, two-account Supabase test, or keyboard/device emulation was run.
 
 ### Not run
 
-- The requested 320/360/375/390/412/430px browser matrix; tablet/desktop rendering; opening the real mobile keyboard; long-history scroll testing.
+- The full requested 320/360/375/390/412/430px browser matrix; tablet layouts; opening the real mobile keyboard; long-history scroll testing.
+- Selecting an image and saving it to Supabase from desktop; the desktop chooser was tested without uploading or modifying the signed-in profile.
 - Two-account send/receive, rapid-send, retry after a real network failure, disconnect/reconnect, ordering, duplicate, or live notification tests.
 - Signup, verification, existing-account login, invalid credentials, password recovery, expired recovery link, session expiry, and account-switching tests against Supabase.
 - Reduced-motion and device-performance profiling.
 
-The normal workspace `tsc` command also reads existing generated `.next/types/validator.ts` entries for route files that are no longer present, and reports those stale generated references. The `.next` directory was not altered, in accordance with the request to avoid interfering with development output.
+The normal workspace `tsc` command also reads existing generated `.next/types/validator.ts` entries for route files that are no longer present, and reports those stale generated references. The `.next` directory was not altered, in accordance with the request to avoid interfering with development output. The existing local server repeatedly reported a Next.js HMR WebSocket handshake error during browser checks; it was left running.
 
 ## 8. Remaining limitations
 

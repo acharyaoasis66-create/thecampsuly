@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import {
   Bookmark,
   Check,
@@ -165,6 +165,7 @@ export function PostCard({
   const [comments, setComments] = useState<CommentRow[]>([]);
   const [commentReactionsAvailable, setCommentReactionsAvailable] = useState(true);
   const [commentsOpen, setCommentsOpen] = useState(false);
+  const [reactionSummaryOpen, setReactionSummaryOpen] = useState(false);
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [commentsError, setCommentsError] = useState("");
   const [commentText, setCommentText] = useState("");
@@ -180,9 +181,37 @@ export function PostCard({
   const [reportReason, setReportReason] = useState("other");
   const [reportDetails, setReportDetails] = useState("");
   const [deleted, setDeleted] = useState(false);
+  const reactionSummaryControlRef = useRef<HTMLDivElement>(null);
+  const reactionSummaryButtonRef = useRef<HTMLButtonElement>(null);
 
   const isOwner = post.author_id === currentUserId;
   const primaryReaction = reactions.find((item) => item.type === post.my_reaction) ?? reactions[0];
+
+  useEffect(() => {
+    if (!reactionSummaryOpen) return;
+
+    function dismissOnOutsidePointer(event: PointerEvent) {
+      const control = reactionSummaryControlRef.current;
+      if (control && event.target instanceof Node && !control.contains(event.target)) {
+        setReactionSummaryOpen(false);
+      }
+    }
+
+    function dismissOnEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      setReactionSummaryOpen(false);
+      reactionSummaryButtonRef.current?.focus();
+    }
+
+    document.addEventListener("pointerdown", dismissOnOutsidePointer);
+    document.addEventListener("keydown", dismissOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", dismissOnOutsidePointer);
+      document.removeEventListener("keydown", dismissOnEscape);
+    };
+  }, [reactionSummaryOpen]);
 
   function updateReactionSummary(
     current: FeedPost,
@@ -545,8 +574,7 @@ export function PostCard({
     try { return new URL(post.link_url).hostname; } catch { return post.link_url; }
   })() : null;
   const topReactions = [...post.reaction_summary]
-    .sort((left, right) => right.reaction_count - left.reaction_count)
-    .slice(0, 3);
+    .sort((left, right) => right.reaction_count - left.reaction_count);
   const availableReactions = post.reaction_summary_available
     ? reactions
     : reactions.filter((reaction) => existingReactionTypes.has(reaction.type));
@@ -680,16 +708,49 @@ export function PostCard({
       )}
 
       <div className="post-counts" aria-label="Post activity">
-        <span className="post-reaction-summary">
-          {topReactions.map((reaction) => (
-            <span className="post-reaction-summary-item" key={reaction.reaction_type}>
-              <span aria-hidden="true">{reactions.find((item) => item.type === reaction.reaction_type)?.emoji}</span>
-              <span className="visually-hidden">{reaction.reaction_type}</span>
-            </span>
-          ))}
-          <span>{post.reaction_count} {post.reaction_count === 1 ? "reaction" : "reactions"}</span>
-        </span>
-        <span>{post.comment_count} {post.comment_count === 1 ? "comment" : "comments"}</span>
+        <div className="post-reaction-summary-control" ref={reactionSummaryControlRef}>
+          <button
+            className="post-reaction-summary"
+            type="button"
+            ref={reactionSummaryButtonRef}
+            onClick={() => setReactionSummaryOpen((open) => !open)}
+            aria-expanded={reactionSummaryOpen}
+            aria-label={`${post.reaction_count} reactions. ${reactionSummaryOpen ? "Hide" : "Show"} reaction breakdown`}
+          >
+            {topReactions.map((reaction) => (
+              <span className="post-reaction-summary-item" key={reaction.reaction_type}>
+                <span aria-hidden="true">{reactions.find((item) => item.type === reaction.reaction_type)?.emoji}</span>
+                <span className="visually-hidden">{reaction.reaction_type}</span>
+              </span>
+            ))}
+            <span>{post.reaction_count} {post.reaction_count === 1 ? "reaction" : "reactions"}</span>
+          </button>
+          {reactionSummaryOpen && (
+            <div className="post-reaction-breakdown" id={`reaction-breakdown-${post.id}`} role="group" aria-label="Reaction breakdown">
+              {post.reaction_summary.length > 0
+                ? post.reaction_summary.map((reaction) => {
+                  const option = reactions.find((item) => item.type === reaction.reaction_type);
+                  return (
+                    <div className="post-reaction-breakdown-row" key={reaction.reaction_type}>
+                      <span aria-hidden="true">{option?.emoji ?? "•"}</span>
+                      <span>{option?.label ?? reaction.reaction_type}</span>
+                      <strong>{reaction.reaction_count}</strong>
+                    </div>
+                  );
+                })
+                : <p>{post.reaction_summary_available ? "No reactions yet." : "Reaction details are unavailable."}</p>}
+            </div>
+          )}
+        </div>
+        <button
+          className="post-count-link"
+          type="button"
+          onClick={openComments}
+          aria-expanded={commentsOpen}
+          aria-label={`${post.comment_count} comments. ${commentsOpen ? "Hide" : "View"} comments`}
+        >
+          {post.comment_count} {post.comment_count === 1 ? "comment" : "comments"}
+        </button>
         <span>{post.repost_count} reposts</span>
       </div>
       <div className="post-actions">
@@ -705,7 +766,7 @@ export function PostCard({
             {post.my_reaction
               ? <span className="post-reaction-emoji" aria-hidden="true">{primaryReaction.emoji}</span>
               : <Heart size={16} />}
-            {post.my_reaction ? primaryReaction.label : "Like"}
+            {post.my_reaction === "like" ? "Liked" : post.my_reaction ? primaryReaction.label : "Like"}
           </button>
           <details className="reaction-picker">
             <summary aria-label="Choose a reaction">+</summary>
@@ -725,8 +786,14 @@ export function PostCard({
             </div>
           </details>
         </div>
-        <button className="post-action" type="button" onClick={openComments} aria-expanded={commentsOpen}>
-          <MessageCircle size={16} /> Comment
+        <button
+          className="post-action"
+          type="button"
+          onClick={openComments}
+          aria-expanded={commentsOpen}
+          aria-label={commentsOpen ? "Hide comments" : "View comments"}
+        >
+          <MessageCircle size={16} /> {commentsOpen ? "Hide comments" : "Comment"}
         </button>
         <button className={`post-action${post.is_reposted ? " post-action-active" : ""}`} type="button" onClick={toggleReposted} disabled={busy === "repost"}>
           <Repeat2 size={16} /> {post.is_reposted ? "Reposted" : "Repost"}

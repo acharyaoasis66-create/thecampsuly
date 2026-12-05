@@ -3,6 +3,7 @@
 ## Phase 1 foundation
 
 - Next.js App Router, React, strict TypeScript; server components for protected reads and server actions for writes.
+- Shared authenticated routes use keyed page stages for subtle entrance and card interactions; the landing and account pages use the same reduced-motion-aware visual language without a new animation dependency.
 - A Next.js proxy refreshes Supabase Auth cookies; server components use `getUser()` for trusted identity checks.
 - Supabase Auth and Postgres access use the public publishable key (legacy anon key supported). Authorization is enforced by Postgres RLS; no service-role key is used by the app.
 - `/`, `/login`, `/signup`, `/onboarding`, `/home`, and `/profile/[username]` are the foundation routes.

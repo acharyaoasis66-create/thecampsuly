@@ -2661,3 +2661,479 @@ button:active:not(:disabled) {
     box-shadow: none;
   }
 }
+
+.campusly-page-stage {
+  position: relative;
+  min-width: 0;
+  isolation: isolate;
+  animation: campusly-stage-fade 260ms ease-out both;
+}
+
+.campusly-page-stage::before {
+  position: absolute;
+  top: -34px;
+  right: -44px;
+  z-index: -1;
+  width: min(320px, 60vw);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--brand-accent) 11%, transparent), transparent 70%);
+  content: "";
+  pointer-events: none;
+}
+
+.campusly-page-stage > * {
+  animation: campusly-content-rise 380ms cubic-bezier(.2, .75, .3, 1) backwards;
+}
+
+.campusly-page-stage > :nth-child(2) { animation-delay: 45ms; }
+.campusly-page-stage > :nth-child(3) { animation-delay: 85ms; }
+
+.campusly-aside-stage {
+  animation: campusly-stage-fade 300ms ease-out both;
+}
+
+.campusly-page-stage :is(.feed-post, .ecosystem-list-item, .notification-row, .post-search-result, .community-post, .message-bubble) {
+  animation: campusly-card-arrive 340ms cubic-bezier(.2, .75, .3, 1) backwards;
+}
+
+.auth-page,
+.campusly-landing {
+  animation: campusly-stage-fade 360ms ease-out both;
+}
+
+.auth-panel {
+  animation: campusly-content-rise 460ms cubic-bezier(.2, .75, .3, 1) backwards;
+}
+
+.profile-avatar-button {
+  min-height: 42px;
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  width: max-content;
+  max-width: 100%;
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 150ms ease, border-color 150ms ease, background-color 150ms ease;
+}
+
+.auth-form .profile-avatar-input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.profile-avatar-button:active:not(:disabled) {
+  transform: scale(.97);
+}
+
+.message-compose textarea:focus-visible,
+.auth-form input:focus-visible,
+.auth-form textarea:focus-visible {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--focus) 15%, transparent);
+}
+
+.message-bubble {
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+
+.message-compose .button,
+.message-retry,
+.post-action,
+.icon-button {
+  transition: transform 140ms ease, box-shadow 140ms ease, background-color 140ms ease, border-color 140ms ease;
+}
+
+.message-compose .button:active:not(:disabled),
+.message-retry:active:not(:disabled),
+.post-action:active:not(:disabled),
+.icon-button:active:not(:disabled) {
+  transform: scale(.96);
+}
+
+.campusly-page-stage :is(.feed-post, .ecosystem-list-item, .notification-row, .post-search-result, .community-post) {
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .campusly-page-stage :is(.feed-post, .ecosystem-list-item, .notification-row, .post-search-result, .community-post):hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px rgb(23 37 31 / 7%);
+  }
+
+  .campusly-page-stage .message-bubble:hover {
+    transform: translateY(-1px);
+  }
+}
+
+@keyframes campusly-stage-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes campusly-content-rise {
+  from { opacity: 0; transform: translateY(9px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes campusly-card-arrive {
+  from { opacity: 0; transform: translateY(6px) scale(.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (max-width: 700px) {
+  .app-shell[data-route="message-thread"] .campusly-page-stage {
+    min-height: 0;
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+  }
+
+  .profile-avatar-picker {
+    align-items: flex-start;
+  }
+}
+
+.post-action.post-action-active,
+.post-action[aria-expanded="true"] {
+  border: 1px solid color-mix(in srgb, var(--brand-accent) 24%, var(--line));
+  background: color-mix(in srgb, var(--brand-accent) 12%, var(--surface));
+  color: var(--brand-accent);
+}
+
+.post-action.post-action-active:hover,
+.post-action[aria-expanded="true"]:hover {
+  background: color-mix(in srgb, var(--brand-accent) 19%, var(--surface));
+}
+
+.post-reaction-summary-control {
+  position: relative;
+}
+
+.post-reaction-summary {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.post-reaction-summary:hover,
+.post-count-link:hover,
+.post-count-link[aria-expanded="true"] {
+  color: var(--brand-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.post-count-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.post-reaction-breakdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 8;
+  width: min(230px, calc(100vw - 48px));
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 10px 28px rgb(23 37 31 / 14%);
+}
+
+.post-reaction-breakdown-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+}
+
+.post-reaction-breakdown-row strong {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.post-reaction-breakdown > p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.campusly-buddy {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 12;
+  display: grid;
+  justify-items: end;
+  gap: 12px;
+}
+
+.campusly-buddy-trigger {
+  width: 66px;
+  height: 66px;
+  display: grid;
+  place-items: center;
+  padding: 3px;
+  border: 1px solid color-mix(in srgb, var(--brand-accent) 24%, var(--line));
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--surface) 90%, var(--signal));
+  box-shadow: 0 8px 26px rgb(23 37 31 / 18%);
+  cursor: pointer;
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.campusly-buddy-trigger svg {
+  width: 58px;
+  height: 58px;
+  overflow: visible;
+  animation: campusly-buddy-float 4s ease-in-out infinite;
+}
+
+.campusly-buddy-trigger:hover {
+  border-color: var(--brand-accent);
+  box-shadow: 0 12px 30px rgb(23 37 31 / 22%);
+}
+
+.campusly-buddy-trigger:hover svg {
+  animation-play-state: paused;
+}
+
+.campusly-buddy-trigger:active {
+  transform: scale(.97);
+}
+
+.campusly-buddy-trigger:focus-visible,
+.campusly-buddy-close:focus-visible,
+.campusly-buddy-action:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--brand-accent) 45%, transparent);
+  outline-offset: 3px;
+}
+
+.campusly-buddy-shadow {
+  fill: var(--line);
+  opacity: .7;
+}
+
+.campusly-buddy-body {
+  fill: #34775b;
+}
+
+.campusly-buddy-belly {
+  fill: #fff3dc;
+}
+
+.campusly-buddy-wing {
+  fill: #285d46;
+}
+
+.campusly-buddy-cap,
+.campusly-buddy-cap-brim {
+  fill: var(--signal);
+}
+
+.campusly-buddy-eye {
+  fill: #17362a;
+}
+
+.campusly-buddy-eye-glint {
+  fill: #fff;
+}
+
+.campusly-buddy-beak,
+.campusly-buddy-feet {
+  fill: none;
+  stroke: #e6a14f;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.campusly-buddy-beak {
+  fill: #e6a14f;
+  stroke: none;
+}
+
+.campusly-buddy-satchel {
+  fill: #c97b4c;
+  stroke: #874b35;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1;
+}
+
+.campusly-buddy-satchel-mark {
+  fill: none;
+  stroke: #fff1d2;
+  stroke-linecap: round;
+  stroke-width: 1.5;
+}
+
+.campusly-buddy-card {
+  position: relative;
+  width: min(328px, calc(100vw - 40px));
+  max-height: min(420px, calc(100dvh - 120px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 16px 42px rgb(23 37 31 / 18%);
+  transform-origin: bottom right;
+  animation: campusly-buddy-pop 180ms cubic-bezier(.2, .75, .3, 1) both;
+}
+
+.campusly-buddy-card[hidden] {
+  display: none;
+}
+
+.campusly-buddy-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.campusly-buddy-kicker {
+  margin: 0;
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .11em;
+}
+
+.campusly-buddy-close {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.campusly-buddy-close:hover {
+  border-color: var(--brand-accent);
+  color: var(--brand-accent);
+}
+
+.campusly-buddy-card h2 {
+  margin: 0;
+  font-family: var(--serif, Georgia, serif);
+  font-size: 21px;
+  line-height: 1.18;
+}
+
+.campusly-buddy-message {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.campusly-buddy-action {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 2px;
+  padding: 0 14px;
+  border: 1px solid color-mix(in srgb, var(--signal) 70%, var(--line));
+  border-radius: 12px;
+  background: var(--signal);
+  color: var(--signal-ink);
+  font-size: 12px;
+  font-weight: 700;
+  transition: filter 150ms ease, transform 150ms ease;
+}
+
+.campusly-buddy-action:hover {
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+}
+
+.campusly-buddy-action:active {
+  transform: scale(.98);
+}
+
+.campusly-buddy-action svg {
+  flex: 0 0 auto;
+}
+
+@keyframes campusly-buddy-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+@keyframes campusly-buddy-pop {
+  from { opacity: 0; transform: translateY(6px) scale(.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.app-shell[data-route="message-thread"] .campusly-buddy {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  .campusly-buddy {
+    right: 14px;
+    bottom: calc(78px + env(safe-area-inset-bottom));
+    z-index: 8;
+    gap: 10px;
+  }
+
+  .campusly-buddy-trigger {
+    width: 58px;
+    height: 58px;
+    border-radius: 19px;
+  }
+
+  .campusly-buddy-trigger svg {
+    width: 52px;
+    height: 52px;
+  }
+
+  .campusly-buddy-card {
+    width: min(328px, calc(100vw - 28px));
+    max-height: max(140px, calc(100dvh - 170px));
+    padding: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .campusly-buddy-trigger,
+  .campusly-buddy-trigger svg,
+  .campusly-buddy-card,
+  .campusly-buddy-action {
+    animation: none;
+    transition: none;
+  }
+}

@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { signOut } from "../actions";
 import { Avatar } from "./avatar";
+import { CampuslyBuddy } from "./campusly-buddy";
 import { PostComposer } from "./post-composer";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -140,6 +141,7 @@ export function AppShell({
     <ShellOutletContext.Provider value={outlet}>
       <main
         className="app-shell"
+        data-page={pathname}
         data-route={pathname.startsWith("/messages/")
           ? "message-thread"
           : pathname === "/messages" ? "messages-inbox" : undefined}
@@ -189,9 +191,13 @@ export function AppShell({
               <button className="quiet-button" type="submit"><LogOut size={16} /> Log out</button>
             </form>
           </header>
-          {children}
+          <div className="campusly-page-stage" key={pathname}>
+            {children}
+          </div>
         </section>
-        <aside className="context-rail">{activeContext}</aside>
+        <aside className="context-rail">
+          <div className="campusly-aside-stage" key={pathname}>{activeContext}</div>
+        </aside>
         <nav className="mobile-navigation" aria-label="Mobile navigation">
           <Link className={`mobile-nav-item${visibleActive === "home" ? " mobile-nav-active" : ""}`} href="/home" aria-current={visibleActive === "home" ? "page" : undefined}>
             <Home size={18} /><span>Home</span>
@@ -209,6 +215,7 @@ export function AppShell({
             <UserRound size={18} /><span>Profile</span>
           </Link>
         </nav>
+        <CampuslyBuddy pathname={pathname} key={pathname} />
         {activePendingRoute && (
           <div className="navigation-feedback" role="status" aria-live="polite">
             Opening {activePendingRoute.label}
