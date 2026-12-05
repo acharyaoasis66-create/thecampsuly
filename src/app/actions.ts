@@ -11,6 +11,12 @@ const credentialsSchema = z.object({
   password: z.string().min(8, "Use at least 8 characters."),
 });
 
+const avatarExtensions: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+};
+
 export async function signIn(
   _previousState: FormState,
   formData: FormData,
@@ -108,6 +114,44 @@ export async function saveOnboarding(
   }
   if (!user) return { error: "Your session has expired. Sign in again to continue." };
 
+  const submittedAvatar = formData.get("avatar");
+  const avatarFile = submittedAvatar instanceof File && submittedAvatar.size > 0
+    ? submittedAvatar
+    : null;
+  if (avatarFile && !avatarExtensions[avatarFile.type]) {
+    return { error: "Choose a JPG, PNG, or WebP profile picture." };
+  }
+  if (avatarFile && avatarFile.size > 3 * 1024 * 1024) {
+    return { error: "Choose a profile picture smaller than 3 MB." };
+  }
+
+  const { data: existingProfile, error: profileLookupError } = await supabase
+    .from("profiles")
+    .select("id, avatar_url")
+    .eq("id", user.id)
+    .maybeSingle();
+  if (profileLookupError) {
+    return { error: `Could not check your profile: ${profileLookupError.message}` };
+  }
+
+  let avatarUrl = existingProfile?.avatar_url ?? null;
+  let uploadedAvatarPath: string | null = null;
+  if (avatarFile) {
+    const extension = avatarExtensions[avatarFile.type];
+    uploadedAvatarPath = `${user.id}/profile/${crypto.randomUUID()}.${extension}`;
+    const { error: avatarUploadError } = await supabase.storage
+      .from("campusly-avatars")
+      .upload(uploadedAvatarPath, avatarFile, {
+        contentType: avatarFile.type,
+        cacheControl: "3600",
+        upsert: false,
+      });
+    if (avatarUploadError) {
+      return { error: `Could not upload your profile picture: ${avatarUploadError.message}` };
+    }
+    avatarUrl = supabase.storage.from("campusly-avatars").getPublicUrl(uploadedAvatarPath).data.publicUrl;
+  }
+
   const profileValues = {
     username: parsed.data.username,
     full_name: parsed.data.fullName,
@@ -115,23 +159,21 @@ export async function saveOnboarding(
     course: parsed.data.course || null,
     graduation_year: parsed.data.graduationYear ?? null,
     bio: parsed.data.bio || null,
+    avatar_url: avatarUrl,
     interests: parsed.data.interests,
     skills: parsed.data.skills,
     is_public: parsed.data.isPublic,
   };
-  const { data: existingProfile, error: profileLookupError } = await supabase
-    .from("profiles")
-    .select("id")
-    .eq("id", user.id)
-    .maybeSingle();
-  if (profileLookupError) {
-    return { error: `Could not check your profile: ${profileLookupError.message}` };
-  }
-
   const { error: profileWriteError } = existingProfile
     ? await supabase.from("profiles").update(profileValues).eq("id", user.id)
     : await supabase.from("profiles").insert({ id: user.id, ...profileValues });
   if (profileWriteError) {
+    if (uploadedAvatarPath) {
+      const { error: cleanupError } = await supabase.storage.from("campusly-avatars").remove([uploadedAvatarPath]);
+      if (cleanupError) {
+        return { error: `Could not save your profile: ${profileWriteError.message}. The new picture also could not be removed: ${cleanupError.message}` };
+      }
+    }
     if (profileWriteError.code === "23505") return { error: "That username is already taken. Try another." };
     return { error: profileWriteError.message };
   }

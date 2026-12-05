@@ -43,7 +43,7 @@ export default async function MessageDetailPage({
   const memberIds = membersResult.data.map((member) => member.user_id);
   const profilesResult = await supabase
     .from("profiles")
-    .select("id, username, full_name")
+    .select("id, username, full_name, avatar_url")
     .in("id", memberIds);
   if (profilesResult.error) throw new Error(`Could not load conversation participants: ${profilesResult.error.message}`);
   const profilesById = new Map(profilesResult.data.map((member) => [member.id, member]));
@@ -53,6 +53,7 @@ export default async function MessageDetailPage({
       id: member.user_id,
       username: memberProfile?.username ?? "student",
       full_name: memberProfile?.full_name ?? "Student",
+      avatar_url: memberProfile?.avatar_url ?? null,
       last_read_at: member.last_read_at,
     };
   });

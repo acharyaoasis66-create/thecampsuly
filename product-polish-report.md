@@ -54,8 +54,18 @@ The mobile CSS applies across the full `max-width: 700px` range, including the r
 - The existing landing campus illustration now has stronger depth and hover parallax using CSS 3D transforms.
 - Login, signup, recovery, reset, and onboarding headers share a small interactive Campusly orbit mark, representing students connected around a campus.
 - No Three.js/React Three Fiber dependency, model, texture, asset request, or continuous animation loop was added. Both visuals have useful static CSS fallbacks, and transforms are disabled for reduced-motion preferences. The effect therefore adds no 3D asset download or WebGL context cost.
+- Message threads show a short-lived animated typing indicator from authenticated conversation members. Typing broadcasts contain no draft text, expire automatically, and are authorized by the private Realtime-topic policies in `20261205195000_typing_and_avatar_storage.sql`.
+- Onboarding now allows an optional JPG, PNG, or WebP profile photo (up to 3 MB), previews it before saving, and shows saved photos in direct-message rows and headers. A dedicated user-folder storage policy limits uploads and deletes to the owner.
 
-## 5. Before-and-after measurements
+## 5. Messages inbox visual polish
+
+- The inbox now opens with a more welcoming, student-centered headline and a quiet privacy cue, plus a small Campusly conversation motif.
+- Direct and group conversation starters are distinct, compact action cards with clearer descriptions and refined open/close feedback.
+- Connection health and unread totals are visible at a glance. Conversation rows have improved hierarchy, clearer group/pinned context, stronger unread emphasis, and calmer hover feedback.
+- Empty and search-no-result states guide the next useful action without showing fabricated conversations or people.
+- Styling follows the existing palette and reduces motion for users who request it.
+
+## 6. Before-and-after measurements
 
 | Stage | Before (code path) | After (instrumented path) | Runtime result |
 |---|---|---|---|
@@ -67,7 +77,7 @@ The mobile CSS applies across the full `max-width: 700px` range, including the r
 
 Measurements are intentionally not fabricated. In development, the browser console emits the listed stage timings. To establish before/after latency numbers, run two authenticated accounts against a project with the migrations applied and measure WebSocket event transit under desktop, mobile, and throttled-network conditions.
 
-## 6. Verification and test results
+## 7. Verification and test results
 
 ### Completed
 
@@ -86,9 +96,9 @@ Measurements are intentionally not fabricated. In development, the browser conso
 
 The normal workspace `tsc` command also reads existing generated `.next/types/validator.ts` entries for route files that are no longer present, and reports those stale generated references. The `.next` directory was not altered, in accordance with the request to avoid interfering with development output.
 
-## 7. Remaining limitations
+## 8. Remaining limitations
 
-- Apply `supabase/migrations/20261205183000_message_notifications.sql` to the intended Supabase project before using the new unread-count and message-notification paths. This workspace has no linked/authenticated Supabase CLI session, and no remote migration was applied.
+- Apply `supabase/migrations/20261205183000_message_notifications.sql` and `supabase/migrations/20261205195000_typing_and_avatar_storage.sql` to the intended Supabase project before using message notifications, typing signals, or profile-photo uploads. This workspace has no linked/authenticated Supabase CLI session, and no remote migration was applied.
 - Real Realtime delivery, RLS behavior against a live project, and desktop/mobile latency remain unverified. Network transit is not inferred from local handler timings.
 - The notification screen reads durable message notifications on navigation/refresh; it does not yet subscribe to notification inserts while that screen is already open.
 - Recovery links require the deployed app URL to be allowed in Supabase Auth redirect URL settings.

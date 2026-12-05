@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ArrowUpRight, MessageCircle, Pin, UsersRound } from "lucide-react";
 import { createClient } from "@/lib/supabase/browser";
 import { pinConversation } from "@/app/ecosystem-actions";
+import { Avatar } from "@/app/components/avatar";
 
 type InboxMessage = {
   id: string;
@@ -19,6 +20,7 @@ export type InboxConversation = {
   conversation_type: string;
   name: string;
   usernames: string[];
+  avatarUrl: string | null;
   lastMessage: InboxMessage | undefined;
   pinned: boolean;
   lastReadAt: string | null;
@@ -154,33 +156,50 @@ export function MessagesInboxLive({
       .toLowerCase()
       .includes(query.toLowerCase());
   });
+  const unreadCount = visibleConversations.reduce((total, conversation) => total + conversation.unreadCount, 0);
 
   return (
     <>
-      {status !== "connected" && (
-        <p className="inline-status" role="status">
-          {status === "connecting" ? "Connecting to live inbox…" : "Reconnecting. Your inbox will catch up automatically…"}
-        </p>
-      )}
+      <div className="messages-live-bar">
+        <span className={`messages-live-indicator messages-live-${status}`}>
+          <i aria-hidden="true" />
+          {status === "connected" ? "Live inbox" : status === "connecting" ? "Getting things ready" : "Finding the signal"}
+        </span>
+        <span className="messages-unread-summary">
+          {unreadCount ? `${unreadCount} unread ${unreadCount === 1 ? "message" : "messages"}` : "All caught up"}
+        </span>
+      </div>
       {syncError && <p className="form-message form-error" role="alert">{syncError}</p>}
       {visibleConversations.length === 0 ? (
-        <div className="ecosystem-empty">
-          <MessageCircle size={24} />
-          <h3>{query ? "No matching conversations" : "Your inbox is quiet"}</h3>
-          <p>{query ? "Try another name or message." : "Start a direct message or create a group to begin."}</p>
+        <div className="ecosystem-empty messages-empty-state">
+          <span className="messages-empty-mark"><MessageCircle size={25} /></span>
+          <p className="eyebrow">{query ? "NOT THIS TIME" : "A LITTLE ROOM TO BEGIN"}</p>
+          <h3>{query ? "No one by that name yet." : "Your next favorite conversation starts with hello."}</h3>
+          <p>{query ? "Try another name or phrase, or start a fresh conversation above." : "Find a friend or bring a few people together. Your inbox will keep the good stuff close."}</p>
         </div>
       ) : (
         <div className="conversation-list">
           {visibleConversations.map((conversation) => (
-            <article className="conversation-row" key={conversation.id}>
+            <article className={`conversation-row${conversation.unreadCount ? " has-unread" : ""}`} key={conversation.id}>
               <Link className="conversation-main" href={`/messages/${conversation.id}`}>
                 <span className="conversation-mark">
-                  {conversation.conversation_type === "group" ? <UsersRound size={18} /> : <MessageCircle size={18} />}
+                  {conversation.conversation_type === "group"
+                    ? <UsersRound size={18} />
+                    : conversation.avatarUrl
+                      ? <Avatar name={conversation.name} src={conversation.avatarUrl} size="small" />
+                      : <MessageCircle size={18} />}
                 </span>
                 <span className="conversation-copy">
                   <strong>{conversation.name}</strong>
-                  <small>{conversation.usernames.map((username) => `@${username}`).join(", ")}</small>
-                  <span>{conversation.lastMessage?.content ?? "No messages yet"}</span>
+                  <small>
+                    {conversation.conversation_type === "group" ? "GROUP CHAT" : `@${conversation.usernames.join(", @")}`}
+                    {conversation.pinned ? <span className="conversation-pinned-label"> · PINNED</span> : null}
+                  </small>
+                  <span>
+                    {conversation.lastMessage
+                      ? `${conversation.lastMessage.sender_id === currentUserId ? "You: " : ""}${conversation.lastMessage.content}`
+                      : "Your story together starts here"}
+                  </span>
                 </span>
                 <span
                   className={`conversation-unread-count${conversation.unreadCount ? " has-unread" : ""}`}
@@ -188,7 +207,17 @@ export function MessagesInboxLive({
                 >
                   {conversation.unreadCount > 99 ? "99+" : conversation.unreadCount || ""}
                 </span>
-                <time>{conversation.lastMessage ? new Date(conversation.lastMessage.created_at).toLocaleDateString() : ""}</time>
+                <time>
+                  {conversation.lastMessage
+                    ? new Intl.DateTimeFormat("en", {
+                      month: "short",
+                      day: "numeric",
+                      ...(new Date(conversation.lastMessage.created_at).toDateString() === new Date().toDateString()
+                        ? { hour: "numeric", minute: "2-digit" }
+                        : {}),
+                    }).format(new Date(conversation.lastMessage.created_at))
+                    : ""}
+                </time>
                 <ArrowUpRight size={15} />
               </Link>
               <form action={pinConversation}>

@@ -3,7 +3,9 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Send } from "lucide-react";
 import Link from "next/link";
+import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/browser";
+import { Avatar } from "@/app/components/avatar";
 
 type Message = {
   id: string;
@@ -43,6 +45,7 @@ export type MessageParticipant = {
   id: string;
   username: string;
   full_name: string;
+  avatar_url: string | null;
   last_read_at: string | null;
 };
 
@@ -71,6 +74,7 @@ export function MessagesThread({
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [hasOlderMessages, setHasOlderMessages] = useState(initialMessages.length === 100);
   const [realtimeStatus, setRealtimeStatus] = useState<RealtimeStatus>("connecting");
+  const [typingUserIds, setTypingUserIds] = useState<string[]>([]);
   const [content, setContent] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
   const streamRef = useRef<HTMLDivElement>(null);
@@ -78,6 +82,10 @@ export function MessagesThread({
   const shouldStickToLatestRef = useRef(true);
   const sendingIdsRef = useRef(new Set<string>());
   const activeConversationRef = useRef<string | null>(conversationId);
+  const typingChannelRef = useRef<RealtimeChannel | null>(null);
+  const typingTimersRef = useRef(new Map<string, number>());
+  const typingStopTimerRef = useRef<number | null>(null);
+  const typingActiveRef = useRef(false);
 
   const updateMessages = useCallback((update: (current: Message[]) => Message[]) => {
     const next = update(messagesRef.current);
@@ -88,6 +96,7 @@ export function MessagesThread({
   useEffect(() => {
     let active = true;
     activeConversationRef.current = conversationId;
+    const typingTimers = typingTimersRef.current;
     let syncPromise: Promise<void> | null = null;
     const subscriptionStartedAt = performance.now();
     const client = createClient();
@@ -186,7 +195,7 @@ export function MessagesThread({
       return syncPromise;
     };
     const channel = client
-      .channel(`messages:${conversationId}`)
+      .channel(`messages:${conversationId}`, { config: { private: true } })
       .on(
         "postgres_changes",
         {
@@ -215,10 +224,30 @@ export function MessagesThread({
           setReadAtByUser((current) => ({ ...current, [member.user_id]: member.last_read_at }));
         },
       )
+      .on("broadcast", { event: "typing" }, ({ payload }) => {
+        const userId = payload?.userId;
+        if (typeof userId !== "string" || userId === currentUserId) return;
+        const isTyping = payload?.isTyping === true;
+        const existingTimer = typingTimers.get(userId);
+        if (existingTimer) window.clearTimeout(existingTimer);
+        setTypingUserIds((current) => {
+          if (isTyping) return current.includes(userId) ? current : [...current, userId];
+          return current.filter((id) => id !== userId);
+        });
+        if (isTyping) {
+          typingTimers.set(userId, window.setTimeout(() => {
+            typingTimers.delete(userId);
+            setTypingUserIds((current) => current.filter((id) => id !== userId));
+          }, 3000));
+        } else {
+          typingTimers.delete(userId);
+        }
+      })
       .subscribe((status) => {
         if (!active) return;
         if (status === "SUBSCRIBED") {
           setRealtimeStatus("connected");
+          typingChannelRef.current = channel;
           measureMessagingStage("subscription-ready", performance.now() - subscriptionStartedAt);
           void syncMessages();
         } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
@@ -238,6 +267,10 @@ export function MessagesThread({
     return () => {
       active = false;
       activeConversationRef.current = null;
+      typingChannelRef.current = null;
+      if (typingStopTimerRef.current) window.clearTimeout(typingStopTimerRef.current);
+      for (const timer of typingTimers.values()) window.clearTimeout(timer);
+      typingTimers.clear();
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("online", handleOnline);
       void client.removeChannel(channel);
@@ -289,6 +322,38 @@ export function MessagesThread({
     if (!textarea) return;
     textarea.style.height = "auto";
     textarea.style.height = `${Math.min(textarea.scrollHeight, 160)}px`;
+  }
+
+  function broadcastTyping(isTyping: boolean) {
+    const channel = typingChannelRef.current;
+    if (!channel) return;
+    typingActiveRef.current = isTyping;
+    void channel.send({
+      type: "broadcast",
+      event: "typing",
+      payload: { userId: currentUserId, isTyping },
+    }).then((result) => {
+      if (result !== "ok" && process.env.NODE_ENV === "development") {
+        console.debug("[messaging:typing] Signal was not delivered.");
+      }
+    }).catch((typingError: unknown) => {
+      if (process.env.NODE_ENV === "development") {
+        console.debug("[messaging:typing] Signal failed.", typingError);
+      }
+    });
+  }
+
+  function updateTyping(contentValue: string) {
+    if (typingStopTimerRef.current) window.clearTimeout(typingStopTimerRef.current);
+    if (!contentValue.trim()) {
+      if (typingActiveRef.current) broadcastTyping(false);
+      return;
+    }
+    if (!typingActiveRef.current) broadcastTyping(true);
+    typingStopTimerRef.current = window.setTimeout(() => {
+      if (typingActiveRef.current) broadcastTyping(false);
+      typingStopTimerRef.current = null;
+    }, 1400);
   }
 
   async function loadOlderMessages() {
@@ -395,6 +460,8 @@ export function MessagesThread({
       deliveryStatus: "sending",
     };
     shouldStickToLatestRef.current = true;
+    if (typingActiveRef.current) broadcastTyping(false);
+    if (typingStopTimerRef.current) window.clearTimeout(typingStopTimerRef.current);
     updateMessages((current) => mergeMessages(current, [optimisticMessage]));
     setContent("");
     if (textareaRef.current) textareaRef.current.style.height = "auto";
@@ -415,11 +482,22 @@ export function MessagesThread({
     return readAt && (!latest || readAt > latest) ? readAt : latest;
   }, null);
   const directParticipant = participants.find((participant) => participant.id !== currentUserId);
+  const typingNames = typingUserIds
+    .map((userId) => participants.find((participant) => participant.id === userId)?.full_name)
+    .filter((name): name is string => Boolean(name));
+  const typingLabel = typingNames.length === 1
+    ? `${typingNames[0]} is typing`
+    : typingNames.length > 1
+      ? `${typingNames.slice(0, 2).join(" and ")} are typing`
+      : "";
 
   return (
     <section className="messages-thread">
       <header className="messages-thread-header">
         <Link className="back-link" href="/messages"><ArrowLeft size={16} /> Inbox</Link>
+        {!group && directParticipant && (
+          <Avatar name={directParticipant.full_name} src={directParticipant.avatar_url} size="small" />
+        )}
         <div>
           <strong>{group ? "Group conversation" : directParticipant?.full_name ?? "Conversation"}</strong>
           <small>{receipts.map((participant) => `@${participant.username}`).join(", ")}</small>
@@ -466,6 +544,12 @@ export function MessagesThread({
         })}
         <div ref={endRef} />
       </div>
+      {typingLabel ? (
+        <p className="message-typing-indicator" role="status" aria-live="polite">
+          <span className="message-typing-dots" aria-hidden="true"><i /><i /><i /></span>
+          {typingLabel}
+        </p>
+      ) : <div className="message-typing-spacer" aria-hidden="true" />}
       {syncError && <p className="form-message form-error" role="alert">{syncError}</p>}
       {error && <p className="form-message form-error" role="alert">{error}</p>}
       <form className="message-compose" onSubmit={submitMessage}>
@@ -477,7 +561,9 @@ export function MessagesThread({
           onChange={(event) => {
             setContent(event.target.value);
             resizeInput();
+            updateTyping(event.target.value);
           }}
+          onBlur={() => updateTyping("")}
           maxLength={4000}
           rows={1}
           placeholder="Write a message…"

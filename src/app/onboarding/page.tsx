@@ -14,7 +14,7 @@ export default async function OnboardingPage() {
   if (!user) redirect("/login");
   const { data: profile, error } = await supabase
     .from("profiles")
-    .select("username, full_name, institution_name, course, graduation_year, bio, interests, skills, is_public")
+    .select("username, full_name, institution_name, course, graduation_year, bio, avatar_url, interests, skills, is_public")
     .eq("id", user.id)
     .maybeSingle();
   if (error) throw new Error(`Could not load your profile: ${error.message}`);
@@ -41,6 +41,7 @@ export default async function OnboardingPage() {
             course: "",
             graduation_year: null,
             bio: "",
+            avatar_url: null,
             interests: [],
             skills: [],
             is_public: true,

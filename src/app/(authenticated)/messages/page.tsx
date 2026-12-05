@@ -1,4 +1,4 @@
-import { MessageCircle, Search, UsersRound } from "lucide-react";
+import { ArrowDownRight, MessageCircle, Search, UsersRound } from "lucide-react";
 import { AppShell } from "@/app/components/app-shell";
 import { MigrationNotice } from "@/app/components/migration-notice";
 import { MessagesInboxLive } from "@/app/components/messages-inbox-live";
@@ -93,6 +93,9 @@ export default async function MessagesPage({ searchParams }: MessagesPageProps) 
       ...conversation,
       name,
       usernames,
+      avatarUrl: otherMembers.length === 1
+        ? profilesById.get(otherMembers[0].user_id)?.avatar_url ?? null
+        : null,
       lastMessage,
       pinned: membershipById.get(conversation.id)?.is_pinned ?? false,
       lastReadAt: membershipById.get(conversation.id)?.last_read_at ?? null,
@@ -117,8 +120,20 @@ export default async function MessagesPage({ searchParams }: MessagesPageProps) 
   return (
     <AppShell profile={profile} active="messages" context={context}>
       <header className="ecosystem-header">
-        <p className="eyebrow"><span className="eyebrow-mark" /> STUDENT MESSAGES</p>
-        <h1>Inbox</h1>
+        <div className="messages-hero-topline">
+          <p className="eyebrow"><span className="eyebrow-mark" /> THE CAMPUSLY COMMONS</p>
+          <span className="messages-private-note"><span /> Your conversations are private</span>
+        </div>
+        <div className="messages-hero-copy">
+          <div>
+            <h1>Good chats<br /><em>start here.</em></h1>
+            <p>Catch up, make a plan, or say hi to someone new.</p>
+          </div>
+          <span className="messages-hero-mark" aria-hidden="true">
+            <MessageCircle size={34} strokeWidth={1.5} />
+            <i><ArrowDownRight size={17} /></i>
+          </span>
+        </div>
         <form className="ecosystem-search" action="/messages" role="search">
           <Search size={18} />
           <label className="visually-hidden" htmlFor="messages-search">Search conversations</label>
@@ -130,16 +145,24 @@ export default async function MessagesPage({ searchParams }: MessagesPageProps) 
       {params.error && <p className="form-message form-error ecosystem-message" role="alert">{params.error}</p>}
 
       <section className="message-start-section">
-        <details className="ecosystem-create">
-          <summary><MessageCircle size={16} /> Start a direct message</summary>
+        <details className="ecosystem-create message-action-card">
+          <summary>
+            <span className="message-action-icon"><MessageCircle size={18} /></span>
+            <span><strong>Find a friend</strong><small>Start a one-to-one conversation</small></span>
+            <span className="message-action-chevron" aria-hidden="true">+</span>
+          </summary>
           <form className="message-start-form" action={startDirectMessage}>
             <label htmlFor="direct-username">Student username</label>
             <input id="direct-username" name="username" required maxLength={24} placeholder="@username" />
             <button className="button button-dark" type="submit">Open conversation</button>
           </form>
         </details>
-        <details className="ecosystem-create">
-          <summary><UsersRound size={16} /> Create a group conversation</summary>
+        <details className="ecosystem-create message-action-card">
+          <summary>
+            <span className="message-action-icon message-action-group"><UsersRound size={18} /></span>
+            <span><strong>Bring your circle together</strong><small>Make a group for the next big idea</small></span>
+            <span className="message-action-chevron" aria-hidden="true">+</span>
+          </summary>
           <form className="message-start-form message-start-group" action={createGroupMessage}>
             <label htmlFor="group-title">Group name</label>
             <input id="group-title" name="title" required maxLength={80} />

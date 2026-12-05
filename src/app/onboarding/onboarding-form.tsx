@@ -1,8 +1,12 @@
 "use client";
 
-import { useActionState } from "react";
-import { ArrowUpRight } from "lucide-react";
+import { startTransition, useActionState, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { ArrowUpRight, ImagePlus } from "lucide-react";
 import type { FormState } from "../actions";
+import { Avatar } from "@/app/components/avatar";
+
+const avatarTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
+const avatarSizeLimit = 3 * 1024 * 1024;
 
 export function OnboardingForm({
   action,
@@ -18,15 +22,48 @@ export function OnboardingForm({
     course: string | null;
     graduation_year: number | null;
     bio: string | null;
+    avatar_url: string | null;
     interests: string[];
     skills: string[];
     is_public: boolean;
   };
 }) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(action, {});
+  const [avatarPreview, setAvatarPreview] = useState(initialProfile.avatar_url);
+  const [avatarError, setAvatarError] = useState("");
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    startTransition(() => formAction(formData));
+  }
+
+  useEffect(() => {
+    if (!avatarPreview || avatarPreview === initialProfile.avatar_url) return;
+    return () => URL.revokeObjectURL(avatarPreview);
+  }, [avatarPreview, initialProfile.avatar_url]);
+
+  function chooseAvatar(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0];
+    setAvatarError("");
+    if (!file) return;
+    if (!avatarTypes.has(file.type)) {
+      setAvatarError("Choose a JPG, PNG, or WebP image.");
+      event.currentTarget.value = "";
+      setAvatarPreview(initialProfile.avatar_url);
+      return;
+    }
+    if (file.size > avatarSizeLimit) {
+      setAvatarError("Choose an image smaller than 3 MB.");
+      event.currentTarget.value = "";
+      setAvatarPreview(initialProfile.avatar_url);
+      return;
+    }
+    setAvatarPreview(URL.createObjectURL(file));
+  }
 
   return (
-    <form action={formAction} className="auth-form">
+    <form action={formAction} onSubmit={submit} className="auth-form">
       <label>
         Choose a username
         <input name="username" required minLength={3} maxLength={24} pattern="[A-Za-z0-9_]+" placeholder="e.g. sam_builds" defaultValue={initialProfile.username} />
@@ -36,6 +73,27 @@ export function OnboardingForm({
         Name
         <input name="fullName" required minLength={1} maxLength={80} defaultValue={initialProfile.full_name} autoComplete="name" />
       </label>
+      <div className="profile-avatar-picker">
+        <Avatar name={initialProfile.full_name} src={avatarPreview} size="large" />
+        <div className="profile-avatar-picker-copy">
+          <strong>Your profile picture <span className="optional-label">Optional</span></strong>
+          <small>A familiar face makes it easier for your campus to find you.</small>
+          <label className="button button-outline profile-avatar-button">
+            <ImagePlus size={15} /> Choose a photo
+            <input
+              id="profile-avatar"
+              className="visually-hidden"
+              type="file"
+              name="avatar"
+              accept="image/jpeg,image/png,image/webp"
+              aria-describedby="profile-avatar-help"
+              onChange={chooseAvatar}
+            />
+          </label>
+          <small id="profile-avatar-help">JPG, PNG, or WebP · up to 3 MB. Your photo is shown with your profile.</small>
+          {avatarError && <small className="profile-avatar-error" role="alert">{avatarError}</small>}
+        </div>
+      </div>
       <details className="onboarding-optional-fields" open={isEditing}>
         <summary>{isEditing ? "Profile details" : "Add a little more (optional)"}</summary>
         <label>
