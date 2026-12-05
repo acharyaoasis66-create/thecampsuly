@@ -12,18 +12,22 @@ export default async function NotificationsPage() {
   if (notificationsError) throw new Error(`Could not load notifications: ${notificationsError.message}`);
 
   const actorIds = [...new Set(notifications.map((notification) => notification.actor_id))];
-  const { data: actors, error: actorsError } = actorIds.length > 0
-    ? await supabase.from("profiles").select("id, username, full_name, avatar_url").in("id", actorIds)
-    : { data: [], error: null };
-  if (actorsError) throw new Error(`Could not load notification senders: ${actorsError.message}`);
-
   const messageIds = notifications
     .map((notification) => notification.message_id)
     .filter((messageId): messageId is string => messageId !== null);
-  const { data: messages, error: messagesError } = messageIds.length
-    ? await supabase.from("messages").select("id, conversation_id").in("id", messageIds)
-    : { data: [], error: null };
-  if (messagesError) throw new Error(`Could not load linked conversations: ${messagesError.message}`);
+  const [actorsResult, messagesResult] = await Promise.all([
+    actorIds.length > 0
+      ? supabase.from("profiles").select("id, username, full_name, avatar_url").in("id", actorIds)
+      : Promise.resolve({ data: [], error: null }),
+    messageIds.length > 0
+      ? supabase.from("messages").select("id, conversation_id").in("id", messageIds)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  if (actorsResult.error) throw new Error(`Could not load notification senders: ${actorsResult.error.message}`);
+  if (messagesResult.error) throw new Error(`Could not load linked conversations: ${messagesResult.error.message}`);
+
+  const actors = actorsResult.data;
+  const messages = messagesResult.data;
   const conversationByMessageId = Object.fromEntries(
     (messages ?? []).map((message) => [message.id, message.conversation_id]),
   );
@@ -34,6 +38,7 @@ export default async function NotificationsPage() {
         <div>
           <p className="eyebrow"><span className="eyebrow-mark" /> YOUR COMMUNITY</p>
           <h1>Your recent<br /><em>activity.</em></h1>
+          <p className="notification-intro">The little moments that keep your campus connected.</p>
         </div>
         <span className="feed-edition">ACTIVITY<br />JUST FOR YOU</span>
       </header>

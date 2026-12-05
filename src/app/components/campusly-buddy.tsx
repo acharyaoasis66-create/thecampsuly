@@ -11,6 +11,38 @@ type BuddyTip = {
   href: string;
 };
 
+type BuddyRideDialogue = {
+  pickup: string;
+  return: string;
+};
+
+const buddyRideDialogues: BuddyRideDialogue[] = [
+  {
+    pickup: "A field trip? I call the window seat.",
+    return: "Excellent route. Back to base for my next mission.",
+  },
+  {
+    pickup: "Pip taxi, ready for takeoff. Where to?",
+    return: "Scenic route approved. Parking at my usual spot.",
+  },
+  {
+    pickup: "I know a shortcut past the library. Lead on!",
+    return: "Shortcut confirmed. Back to my lookout.",
+  },
+  {
+    pickup: "Adventure mode: on. I packed absolutely no snacks.",
+    return: "A+ adventure. Returning to my perch.",
+  },
+  {
+    pickup: "Wings? Yes. Directions? Surprisingly excellent.",
+    return: "Drop-off complete. I’ll be here for the next one.",
+  },
+  {
+    pickup: "Is this how birds get campus tours?",
+    return: "Tour complete! Filing that under excellent trips.",
+  },
+];
+
 function getBuddyTip(pathname: string): BuddyTip {
   if (pathname.startsWith("/messages")) {
     return {
@@ -74,7 +106,8 @@ export function CampuslyBuddy({ pathname }: { pathname: string }) {
   const [isReturning, setIsReturning] = useState(false);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   const [origin, setOrigin] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
-  const [reaction, setReaction] = useState<"ride" | "wheee" | null>(null);
+  const [dialogue, setDialogue] = useState<BuddyRideDialogue | null>(null);
+  const [reactionPhase, setReactionPhase] = useState<"pickup" | "return" | null>(null);
   const [reactionPosition, setReactionPosition] = useState<{ left: number; top: number } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -83,8 +116,10 @@ export function CampuslyBuddy({ pathname }: { pathname: string }) {
     startX: number;
     startY: number;
     bounds: { left: number; top: number; right: number; bottom: number; width: number; height: number };
+    clickTarget: HTMLElement | null;
     moved: boolean;
   } | null>(null);
+  const dialogueIndexRef = useRef(0);
   const suppressClickRef = useRef(false);
   const returnTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tip = getBuddyTip(pathname);
@@ -134,6 +169,41 @@ export function CampuslyBuddy({ pathname }: { pathname: string }) {
     };
   }
 
+  function getClickThroughTarget(x: number, y: number) {
+    const trigger = triggerRef.current;
+    const container = containerRef.current;
+    const previousPointerEvents = trigger?.style.pointerEvents;
+    const previousContainerPointerEvents = container?.style.pointerEvents;
+    if (container) container.style.pointerEvents = "none";
+    if (trigger) trigger.style.pointerEvents = "none";
+    try {
+      for (const element of document.elementsFromPoint(x, y)) {
+        if (containerRef.current?.contains(element)) continue;
+        const target = element.closest<HTMLElement>('button, a[href], [role="button"], [role="link"]');
+        if (
+          target &&
+          !containerRef.current?.contains(target) &&
+          !target.matches(":disabled") &&
+          target.getAttribute("aria-disabled") !== "true" &&
+          getComputedStyle(target).pointerEvents !== "none"
+        ) {
+          return target;
+        }
+      }
+    } finally {
+      if (trigger) trigger.style.pointerEvents = previousPointerEvents ?? "";
+      if (container) container.style.pointerEvents = previousContainerPointerEvents ?? "";
+    }
+    return null;
+  }
+
+  function suppressNextTriggerClick() {
+    suppressClickRef.current = true;
+    window.setTimeout(() => {
+      suppressClickRef.current = false;
+    }, 0);
+  }
+
   function handlePointerDown(event: ReactPointerEvent<HTMLButtonElement>) {
     if (!event.isPrimary || event.button !== 0) return;
     const bounds = event.currentTarget.getBoundingClientRect();
@@ -149,6 +219,7 @@ export function CampuslyBuddy({ pathname }: { pathname: string }) {
         width: bounds.width,
         height: bounds.height,
       },
+      clickTarget: isOpen ? null : getClickThroughTarget(event.clientX, event.clientY),
       moved: false,
     };
     if (returnTimerRef.current) clearTimeout(returnTimerRef.current);
@@ -165,6 +236,8 @@ export function CampuslyBuddy({ pathname }: { pathname: string }) {
 
     if (!gesture.moved) {
       gesture.moved = true;
+      const nextDialogue = buddyRideDialogues[dialogueIndexRef.current % buddyRideDialogues.length];
+      dialogueIndexRef.current += 1;
       setOrigin({
         left: gesture.bounds.left,
         top: gesture.bounds.top,
@@ -173,7 +246,8 @@ export function CampuslyBuddy({ pathname }: { pathname: string }) {
       });
       setIsOpen(false);
       setIsDragging(true);
-      setReaction("ride");
+      setDialogue(nextDialogue);
+      setReactionPhase("pickup");
     }
 
     const x = Math.max(
@@ -197,19 +271,27 @@ export function CampuslyBuddy({ pathname }: { pathname: string }) {
     const gesture = gestureRef.current;
     if (!gesture || gesture.pointerId !== event.pointerId) return;
     gestureRef.current = null;
-    if (!gesture.moved) return;
+    if (!gesture.moved) {
+      if (event.type === "pointerup" && gesture.clickTarget?.isConnected) {
+        suppressNextTriggerClick();
+        gesture.clickTarget.click();
+      }
+      return;
+    }
 
-    suppressClickRef.current = true;
-    window.setTimeout(() => {
-      suppressClickRef.current = false;
-    }, 0);
+    suppressNextTriggerClick();
+    if (event.type === "pointerup") {
+      const dropTarget = getClickThroughTarget(event.clientX, event.clientY);
+      if (dropTarget?.isConnected) dropTarget.click();
+    }
     setIsDragging(false);
     setIsReturning(true);
-    setReaction("wheee");
+    setReactionPhase("return");
     returnTimerRef.current = setTimeout(() => {
       setIsReturning(false);
       setDragOffset({ x: 0, y: 0 });
-      setReaction(null);
+      setDialogue(null);
+      setReactionPhase(null);
       setReactionPosition(null);
       setOrigin(null);
       returnTimerRef.current = null;
@@ -242,14 +324,14 @@ export function CampuslyBuddy({ pathname }: { pathname: string }) {
       ref={containerRef}
       style={containerStyle}
     >
-      {reaction && reactionPosition && (
+      {dialogue && reactionPhase && reactionPosition && (
         <div
           className={`campusly-buddy-reaction${isReturning ? " campusly-buddy-reaction-returning" : ""}`}
           role="status"
           aria-live="polite"
           style={{ left: reactionPosition.left, top: reactionPosition.top }}
         >
-          {reaction === "ride" ? "Where are we going for a ride?" : "Wheee! Back to my spot."}
+          {dialogue[reactionPhase]}
         </div>
       )}
       <section

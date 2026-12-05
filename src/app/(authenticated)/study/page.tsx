@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowUpRight, BookOpen, Search, UsersRound } from "lucide-react";
 import { AppShell } from "@/app/components/app-shell";
+import { ActionSubmitButton } from "@/app/components/action-submit-button";
 import { MigrationNotice } from "@/app/components/migration-notice";
 import {
   submitAcademicQuestion,
@@ -33,15 +34,6 @@ export default async function StudyPage({ searchParams }: StudyPageProps) {
     .limit(30);
   if (subject) questionsQuery = questionsQuery.eq("subject", subject);
   if (query) questionsQuery = questionsQuery.ilike("title", `%${query}%`);
-  const questionsResult = await questionsQuery;
-  if (isMigrationMissing(questionsResult.error)) {
-    return (
-      <AppShell profile={profile} active="study">
-        <MigrationNotice migration="20261202170000_student_ecosystem.sql" moduleName="Study" />
-      </AppShell>
-    );
-  }
-  if (questionsResult.error) throw new Error(`Could not load questions: ${questionsResult.error.message}`);
 
   let resourcesQuery = supabase
     .from("study_resources")
@@ -50,8 +42,6 @@ export default async function StudyPage({ searchParams }: StudyPageProps) {
     .limit(30);
   if (subject) resourcesQuery = resourcesQuery.eq("subject", subject);
   if (query) resourcesQuery = resourcesQuery.ilike("title", `%${query}%`);
-  const resourcesResult = await resourcesQuery;
-  if (resourcesResult.error) throw new Error(`Could not load resources: ${resourcesResult.error.message}`);
 
   let roomsQuery = supabase
     .from("study_rooms")
@@ -61,32 +51,61 @@ export default async function StudyPage({ searchParams }: StudyPageProps) {
     .limit(30);
   if (subject) roomsQuery = roomsQuery.eq("subject", subject);
   if (query) roomsQuery = roomsQuery.ilike("title", `%${query}%`);
-  const roomsResult = await roomsQuery;
-  if (roomsResult.error) throw new Error(`Could not load study rooms: ${roomsResult.error.message}`);
 
-  const invitationsResult = await supabase.from("study_room_invitations")
-    .select("room_id, status, invited_by")
-    .eq("user_id", user.id)
-    .eq("status", "pending");
-  if (invitationsResult.error) throw new Error(`Could not load room invitations: ${invitationsResult.error.message}`);
-  const invitationRoomIds = invitationsResult.data.map((invitation) => invitation.room_id);
-  const invitedRoomsResult = invitationRoomIds.length
-    ? await supabase.from("study_rooms").select("id, title, subject").in("id", invitationRoomIds)
-    : { data: [], error: null };
+  const [questionsResult, resourcesResult, roomsResult, invitationsResult, bookmarksResult] = await Promise.all([
+    view === "questions" ? questionsQuery : Promise.resolve(null),
+    view === "resources" ? resourcesQuery : Promise.resolve(null),
+    view === "rooms" ? roomsQuery : Promise.resolve(null),
+    view === "rooms"
+      ? supabase.from("study_room_invitations")
+        .select("room_id, status, invited_by")
+        .eq("user_id", user.id)
+        .eq("status", "pending")
+      : Promise.resolve(null),
+    view === "resources"
+      ? supabase.from("study_resource_bookmarks").select("resource_id").eq("user_id", user.id)
+      : Promise.resolve(null),
+  ]);
+  const migrationError = [
+    questionsResult?.error,
+    resourcesResult?.error,
+    roomsResult?.error,
+    invitationsResult?.error,
+    bookmarksResult?.error,
+  ].find((error) => error && isMigrationMissing(error));
+  if (migrationError) {
+    return (
+      <AppShell profile={profile} active="study">
+        <MigrationNotice migration="20261202170000_student_ecosystem.sql" moduleName="Study" />
+      </AppShell>
+    );
+  }
+  if (questionsResult?.error) throw new Error(`Could not load questions: ${questionsResult.error.message}`);
+  if (resourcesResult?.error) throw new Error(`Could not load resources: ${resourcesResult.error.message}`);
+  if (roomsResult?.error) throw new Error(`Could not load study rooms: ${roomsResult.error.message}`);
+  if (invitationsResult?.error) throw new Error(`Could not load room invitations: ${invitationsResult.error.message}`);
+  if (bookmarksResult?.error) throw new Error(`Could not load study bookmarks: ${bookmarksResult.error.message}`);
+
+  const invitationRows = invitationsResult?.data ?? [];
+  const invitationRoomIds = invitationRows.map((invitation) => invitation.room_id);
+  const inviterIds = [...new Set(invitationRows.map((invitation) => invitation.invited_by))];
+  const [invitedRoomsResult, invitersResult] = await Promise.all([
+    invitationRoomIds.length
+      ? supabase.from("study_rooms").select("id, title, subject").in("id", invitationRoomIds)
+      : Promise.resolve({ data: [], error: null }),
+    inviterIds.length
+      ? supabase.from("profiles").select("id, username").in("id", inviterIds)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
   if (invitedRoomsResult.error) throw new Error(`Could not load invited rooms: ${invitedRoomsResult.error.message}`);
-  const inviterIds = [...new Set(invitationsResult.data.map((invitation) => invitation.invited_by))];
-  const invitersResult = inviterIds.length
-    ? await supabase.from("profiles").select("id, username").in("id", inviterIds)
-    : { data: [], error: null };
   if (invitersResult.error) throw new Error(`Could not load room inviters: ${invitersResult.error.message}`);
   const inviterById = new Map((invitersResult.data ?? []).map((inviter) => [inviter.id, inviter.username]));
   const invitedRoomById = new Map((invitedRoomsResult.data ?? []).map((room) => [room.id, room]));
 
-  const { data: bookmarks } = await supabase
-    .from("study_resource_bookmarks")
-    .select("resource_id")
-    .eq("user_id", user.id);
-  const bookmarkedIds = new Set((bookmarks ?? []).map((bookmark) => bookmark.resource_id));
+  const questions = questionsResult?.data ?? [];
+  const resources = resourcesResult?.data ?? [];
+  const rooms = roomsResult?.data ?? [];
+  const bookmarkedIds = new Set((bookmarksResult?.data ?? []).map((bookmark) => bookmark.resource_id));
 
   const context = (
     <div className="context-note">
@@ -98,9 +117,10 @@ export default async function StudyPage({ searchParams }: StudyPageProps) {
 
   return (
     <AppShell profile={profile} active="study" context={context}>
-      <header className="ecosystem-header">
+      <header className="ecosystem-header study-hub-header">
         <p className="eyebrow"><span className="eyebrow-mark" /> ACADEMIC COLLABORATION</p>
         <h1>Study</h1>
+        <p className="ecosystem-intro">Ask freely, share what works and get unstuck together.</p>
         <form className="ecosystem-search" action="/study" role="search">
           <input type="hidden" name="view" value={view} />
           <Search size={18} />
@@ -125,15 +145,17 @@ export default async function StudyPage({ searchParams }: StudyPageProps) {
               <label className="ecosystem-form-wide">Details<textarea name="body" required maxLength={6000} /></label>
               <label>Subject<input name="subject" required maxLength={80} placeholder="Calculus" /></label>
               <label>Tags<input name="tags" maxLength={300} placeholder="integrals, exam" /></label>
-              <button className="button button-dark ecosystem-form-wide" type="submit">Publish question</button>
+              <ActionSubmitButton className="button button-dark ecosystem-form-wide" pendingLabel="Publishing…">
+                Publish question
+              </ActionSubmitButton>
             </form>
           </details>
-          <div className="ecosystem-section-heading"><h2>Academic questions</h2><span>{questionsResult.data.length}</span></div>
-          {questionsResult.data.length === 0 ? (
+          <div className="ecosystem-section-heading"><h2>Academic questions</h2><span>{questions.length}</span></div>
+          {questions.length === 0 ? (
             <p className="ecosystem-empty">No questions match this view yet.</p>
           ) : (
             <div className="ecosystem-list">
-              {questionsResult.data.map((question) => (
+              {questions.map((question) => (
                 <article className="ecosystem-list-item" key={question.id}>
                   <div>
                     <p className="eyebrow">{question.subject} · {question.status}</p>
@@ -159,15 +181,17 @@ export default async function StudyPage({ searchParams }: StudyPageProps) {
               <label>Resource link<input name="externalUrl" type="url" required placeholder="https://" /></label>
               <label className="ecosystem-form-wide">Description<textarea name="description" maxLength={2000} /></label>
               <label className="ecosystem-form-wide">Attribution<input name="attribution" maxLength={300} placeholder="Author, institution or source" /></label>
-              <button className="button button-dark ecosystem-form-wide" type="submit">Share resource</button>
+              <ActionSubmitButton className="button button-dark ecosystem-form-wide" pendingLabel="Sharing…">
+                Share resource
+              </ActionSubmitButton>
             </form>
           </details>
-          <div className="ecosystem-section-heading"><h2>Study resources</h2><span>{resourcesResult.data.length}</span></div>
-          {resourcesResult.data.length === 0 ? (
+          <div className="ecosystem-section-heading"><h2>Study resources</h2><span>{resources.length}</span></div>
+          {resources.length === 0 ? (
             <p className="ecosystem-empty">No resources match this view yet. Share an attributed public resource or link.</p>
           ) : (
             <div className="ecosystem-list">
-              {resourcesResult.data.map((resource) => (
+              {resources.map((resource) => (
                 <article className="ecosystem-list-item" key={resource.id}>
                   <div>
                     <p className="eyebrow">{resource.subject} · {resource.resource_type.replace("_", " ")}</p>
@@ -179,7 +203,9 @@ export default async function StudyPage({ searchParams }: StudyPageProps) {
                     {resource.external_url && <a className="icon-link" href={resource.external_url} target="_blank" rel="noreferrer" aria-label="Open resource"><ArrowUpRight size={16} /></a>}
                     <form action={bookmarkStudyResource}>
                       <input type="hidden" name="resourceId" value={resource.id} />
-                      <button className="button button-secondary" type="submit">{bookmarkedIds.has(resource.id) ? "Saved" : "Save"}</button>
+                      <ActionSubmitButton className="button button-secondary" pendingLabel="Saving…">
+                        {bookmarkedIds.has(resource.id) ? "Saved" : "Save"}
+                      </ActionSubmitButton>
                     </form>
                   </div>
                 </article>
@@ -199,13 +225,15 @@ export default async function StudyPage({ searchParams }: StudyPageProps) {
               <label>Visibility<select name="visibility"><option value="public">Public</option><option value="private">Private</option></select></label>
               <label>Objective<input name="objective" maxLength={300} /></label>
               <label className="ecosystem-form-wide">Description<textarea name="description" maxLength={600} /></label>
-              <button className="button button-dark ecosystem-form-wide" type="submit">Create room</button>
+              <ActionSubmitButton className="button button-dark ecosystem-form-wide" pendingLabel="Creating…">
+                Create room
+              </ActionSubmitButton>
             </form>
           </details>
-          {invitationsResult.data.length > 0 && (
+          {invitationRows.length > 0 && (
             <section className="room-invitations">
-              <div className="ecosystem-section-heading"><h2>Invitations</h2><span>{invitationsResult.data.length}</span></div>
-              {invitationsResult.data.map((invitation) => {
+              <div className="ecosystem-section-heading"><h2>Invitations</h2><span>{invitationRows.length}</span></div>
+              {invitationRows.map((invitation) => {
                 const room = invitedRoomById.get(invitation.room_id);
                 if (!room) return null;
                 return (
@@ -214,24 +242,28 @@ export default async function StudyPage({ searchParams }: StudyPageProps) {
                     <form action={respondToStudyRoomInvitation}>
                       <input type="hidden" name="roomId" value={invitation.room_id} />
                       <input type="hidden" name="decision" value="accept" />
-                      <button className="button button-secondary" type="submit">Accept</button>
+                      <ActionSubmitButton className="button button-secondary" pendingLabel="Accepting…">
+                        Accept
+                      </ActionSubmitButton>
                     </form>
                     <form action={respondToStudyRoomInvitation}>
                       <input type="hidden" name="roomId" value={invitation.room_id} />
                       <input type="hidden" name="decision" value="decline" />
-                      <button className="quiet-button" type="submit">Decline</button>
+                      <ActionSubmitButton className="quiet-button" pendingLabel="Declining…">
+                        Decline
+                      </ActionSubmitButton>
                     </form>
                   </article>
                 );
               })}
             </section>
           )}
-          <div className="ecosystem-section-heading"><h2>Open rooms</h2><span>{roomsResult.data.length}</span></div>
-          {roomsResult.data.length === 0 ? (
+          <div className="ecosystem-section-heading"><h2>Open rooms</h2><span>{rooms.length}</span></div>
+          {rooms.length === 0 ? (
             <p className="ecosystem-empty">No open rooms match this view yet.</p>
           ) : (
             <div className="ecosystem-list">
-              {roomsResult.data.map((room) => (
+              {rooms.map((room) => (
                 <article className="ecosystem-list-item" key={room.id}>
                   <div>
                     <p className="eyebrow">{room.subject} · {room.visibility}</p>
@@ -243,12 +275,16 @@ export default async function StudyPage({ searchParams }: StudyPageProps) {
                       <input type="hidden" name="roomId" value={room.id} />
                       <label className="visually-hidden" htmlFor={`invite-room-${room.id}`}>Invite a student by username</label>
                       <input id={`invite-room-${room.id}`} name="username" required placeholder="@username" />
-                      <button className="button button-secondary" type="submit">Invite</button>
+                      <ActionSubmitButton className="button button-secondary" pendingLabel="Inviting…">
+                        Invite
+                      </ActionSubmitButton>
                     </form>
                   ) : (
                     <form action={joinStudyRoom}>
                       <input type="hidden" name="roomId" value={room.id} />
-                      <button className="button button-signal" type="submit">Join</button>
+                      <ActionSubmitButton className="button button-signal" pendingLabel="Joining…">
+                        Join
+                      </ActionSubmitButton>
                     </form>
                   )}
                 </article>

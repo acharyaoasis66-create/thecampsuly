@@ -2667,7 +2667,7 @@ button:active:not(:disabled) {
   position: relative;
   min-width: 0;
   isolation: isolate;
-  animation: campusly-stage-fade 260ms ease-out both;
+  animation: campusly-stage-fade 180ms ease-out both;
 }
 
 .campusly-page-stage::before {
@@ -2684,18 +2684,18 @@ button:active:not(:disabled) {
 }
 
 .campusly-page-stage > * {
-  animation: campusly-content-rise 380ms cubic-bezier(.2, .75, .3, 1) backwards;
+  animation: campusly-content-rise 240ms cubic-bezier(.2, .75, .3, 1) backwards;
 }
 
-.campusly-page-stage > :nth-child(2) { animation-delay: 45ms; }
-.campusly-page-stage > :nth-child(3) { animation-delay: 85ms; }
+.campusly-page-stage > :nth-child(2) { animation-delay: 30ms; }
+.campusly-page-stage > :nth-child(3) { animation-delay: 55ms; }
 
 .campusly-aside-stage {
   animation: campusly-stage-fade 300ms ease-out both;
 }
 
 .campusly-page-stage :is(.feed-post, .ecosystem-list-item, .notification-row, .post-search-result, .community-post, .message-bubble) {
-  animation: campusly-card-arrive 340ms cubic-bezier(.2, .75, .3, 1) backwards;
+  animation: campusly-card-arrive 250ms cubic-bezier(.2, .75, .3, 1) backwards;
 }
 
 .auth-page,
@@ -2792,6 +2792,12 @@ button:active:not(:disabled) {
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
+@media (max-width: 1100px) {
+  .campusly-page-stage::before {
+    right: 0;
+  }
+}
+
 @media (max-width: 700px) {
   .app-shell[data-route="message-thread"] .campusly-page-stage {
     min-height: 0;
@@ -2885,7 +2891,7 @@ button:active:not(:disabled) {
   position: fixed;
   right: 24px;
   bottom: 24px;
-  z-index: 12;
+  z-index: 40;
   display: grid;
   justify-items: end;
   gap: 8px;
@@ -3231,7 +3237,7 @@ button:active:not(:disabled) {
     position: fixed;
     right: 22px;
     bottom: calc(136px + env(safe-area-inset-bottom));
-    z-index: 18;
+    z-index: 40;
     width: 40px;
     height: 40px;
     align-self: auto;
@@ -3268,17 +3274,13 @@ button:active:not(:disabled) {
 }
 
 @media (min-width: 701px) and (max-width: 1100px) {
-  .app-rail {
-    z-index: 16;
-  }
-
   .campusly-buddy {
-    position: relative;
-    right: auto;
-    bottom: auto;
-    align-self: center;
-    justify-items: start;
-    margin-top: 12px;
+    position: fixed;
+    right: 14px;
+    bottom: 24px;
+    align-self: auto;
+    justify-items: center;
+    margin: 0;
   }
 
   .campusly-buddy-trigger {
@@ -3294,12 +3296,12 @@ button:active:not(:disabled) {
 
   .campusly-buddy-card {
     position: absolute;
-    top: 0;
-    right: auto;
-    bottom: auto;
-    left: calc(100% + 12px);
-    width: min(328px, calc(100vw - 112px));
-    transform-origin: top left;
+    top: auto;
+    right: 0;
+    bottom: calc(100% + 10px);
+    left: auto;
+    width: min(328px, calc(100vw - 28px));
+    transform-origin: bottom right;
   }
 }
 
@@ -3320,5 +3322,304 @@ button:active:not(:disabled) {
   .campusly-buddy-reaction {
     animation: none;
     transition: none;
+  }
+}
+
+.action-submit-content {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+.action-submit-spinner {
+  flex: 0 0 auto;
+  animation: action-submit-spin 800ms linear infinite;
+}
+
+@keyframes action-submit-spin {
+  to { transform: rotate(360deg); }
+}
+
+.navigation-route-loading {
+  padding: 22px 0;
+  animation: none !important;
+}
+
+.navigation-route-loading > * {
+  animation: none !important;
+}
+
+.app-shell[data-navigating="true"] .campusly-page-stage {
+  animation: none;
+}
+
+.app-shell[data-page="/communities"] { --hub-accent: var(--positive); }
+.app-shell[data-page="/study"] { --hub-accent: var(--brand-accent); }
+.app-shell[data-page="/opportunities"] { --hub-accent: var(--signal); }
+
+.app-shell:is([data-page="/communities"], [data-page="/study"], [data-page="/opportunities"]) .ecosystem-header {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background:
+    radial-gradient(ellipse at 92% 16%, color-mix(in srgb, var(--hub-accent) 20%, transparent), transparent 40%),
+    linear-gradient(135deg, color-mix(in srgb, var(--illustration) 72%, var(--surface)), var(--surface) 76%);
+  box-shadow: 0 12px 32px rgb(23 37 31 / 5%);
+}
+
+.app-shell:is([data-page="/communities"], [data-page="/study"], [data-page="/opportunities"]) .ecosystem-header::after {
+  position: absolute;
+  top: -54px;
+  right: 24px;
+  z-index: 0;
+  width: 156px;
+  aspect-ratio: 1;
+  border: 1px solid color-mix(in srgb, var(--hub-accent) 28%, transparent);
+  border-radius: 50%;
+  box-shadow: 0 0 0 20px color-mix(in srgb, var(--hub-accent) 7%, transparent), 0 0 0 42px color-mix(in srgb, var(--hub-accent) 5%, transparent);
+  animation: ecosystem-halo-drift 12s ease-in-out infinite alternate;
+  content: "";
+  pointer-events: none;
+}
+
+@keyframes ecosystem-halo-drift {
+  to { transform: translate3d(0, 5px, 0) rotate(6deg); }
+}
+
+.app-shell:is([data-page="/communities"], [data-page="/study"], [data-page="/opportunities"]) .ecosystem-header > * {
+  position: relative;
+  z-index: 1;
+}
+
+.ecosystem-intro,
+.notification-intro {
+  max-width: 470px;
+  margin: -8px 0 18px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.app-shell:is([data-page="/communities"], [data-page="/study"], [data-page="/opportunities"]) .ecosystem-search {
+  max-width: 540px;
+  border-radius: 14px;
+  box-shadow: 0 6px 18px rgb(23 37 31 / 5%);
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.app-shell:is([data-page="/communities"], [data-page="/study"], [data-page="/opportunities"]) .ecosystem-search:focus-within {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 13%, transparent);
+}
+
+.app-shell:is([data-page="/communities"], [data-page="/study"], [data-page="/opportunities"]) .ecosystem-search button {
+  border-radius: 10px;
+  transition: background-color 120ms ease, transform 120ms ease;
+}
+
+.app-shell:is([data-page="/communities"], [data-page="/study"], [data-page="/opportunities"]) .ecosystem-search button:active {
+  transform: scale(.96);
+}
+
+.app-shell:is([data-page="/communities"], [data-page="/study"], [data-page="/opportunities"]) .ecosystem-filters,
+.app-shell[data-page="/study"] .ecosystem-tabs {
+  gap: 7px;
+  margin: 14px 18px 0;
+  padding: 7px 10px;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 88%, var(--illustration));
+}
+
+.app-shell:is([data-page="/communities"], [data-page="/study"], [data-page="/opportunities"]) .ecosystem-filters a,
+.app-shell[data-page="/study"] .ecosystem-tabs a {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 999px;
+  transition: background-color 120ms ease, color 120ms ease, transform 120ms ease;
+}
+
+.app-shell:is([data-page="/communities"], [data-page="/study"], [data-page="/opportunities"]) .ecosystem-filters a.is-selected,
+.app-shell[data-page="/study"] .ecosystem-tabs a.is-selected {
+  background: var(--signal);
+  color: var(--signal-ink);
+}
+
+.app-shell:is([data-page="/communities"], [data-page="/study"], [data-page="/opportunities"]) .ecosystem-filters a:active,
+.app-shell[data-page="/study"] .ecosystem-tabs a:active {
+  transform: scale(.96);
+}
+
+.app-shell:is([data-page="/communities"], [data-page="/study"], [data-page="/opportunities"]) .ecosystem-list-item {
+  position: relative;
+  margin: 10px 0;
+  padding: 17px 18px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background:
+    linear-gradient(110deg, color-mix(in srgb, var(--hub-accent) 5%, var(--surface)), var(--surface) 46%);
+  box-shadow: 0 3px 12px rgb(23 37 31 / 3%);
+  transition: transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.app-shell:is([data-page="/communities"], [data-page="/study"], [data-page="/opportunities"]) .ecosystem-list-item h3 {
+  transition: color 120ms ease;
+}
+
+.app-shell:is([data-page="/communities"], [data-page="/study"], [data-page="/opportunities"]) .ecosystem-list-item .eyebrow {
+  color: var(--brand-accent);
+}
+
+.app-shell:is([data-page="/communities"], [data-page="/study"], [data-page="/opportunities"]) .ecosystem-section-heading > span {
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+}
+
+.app-shell[data-page="/notifications"] .notification-header {
+  position: relative;
+  overflow: hidden;
+  margin: 0 0 14px;
+  padding: 28px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background:
+    radial-gradient(ellipse at 92% 8%, color-mix(in srgb, var(--signal) 20%, transparent), transparent 40%),
+    linear-gradient(135deg, color-mix(in srgb, var(--illustration) 72%, var(--surface)), var(--surface) 78%);
+  box-shadow: 0 12px 32px rgb(23 37 31 / 5%);
+}
+
+.app-shell[data-page="/notifications"] .notification-header h1 {
+  font-size: clamp(42px, 5vw, 58px);
+}
+
+.app-shell[data-page="/notifications"] .notification-intro {
+  margin: 12px 0 0;
+}
+
+.app-shell[data-page="/notifications"] .feed-edition {
+  position: relative;
+  z-index: 1;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+}
+
+.app-shell[data-page="/notifications"] .notifications-toolbar {
+  margin-bottom: 7px;
+}
+
+.app-shell[data-page="/notifications"] .notification-row {
+  position: relative;
+  margin: 9px 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  box-shadow: 0 3px 12px rgb(23 37 31 / 3%);
+  transition: transform 130ms ease, border-color 130ms ease, box-shadow 130ms ease;
+}
+
+.app-shell[data-page="/notifications"] .notification-unread {
+  border-color: color-mix(in srgb, var(--signal) 42%, var(--line));
+  background: color-mix(in srgb, var(--signal) 10%, var(--surface));
+}
+
+.app-shell[data-page="/notifications"] .notification-dot {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--signal) 16%, transparent);
+  animation: notification-dot-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes notification-dot-pulse {
+  50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--signal) 5%, transparent); }
+}
+
+.app-shell[data-page^="/profile/"] .profile-cover {
+  border-radius: 24px;
+  box-shadow: 0 12px 30px rgb(23 37 31 / 7%);
+}
+
+.app-shell[data-page^="/profile/"] .profile-social-identity {
+  margin: 18px 0 28px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background:
+    radial-gradient(ellipse at 95% 0%, color-mix(in srgb, var(--signal) 12%, transparent), transparent 42%),
+    var(--surface);
+  box-shadow: 0 8px 24px rgb(23 37 31 / 4%);
+}
+
+.app-shell[data-page^="/profile/"] .profile-stat-links a {
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface) 88%, var(--illustration));
+  transition: transform 120ms ease, border-color 120ms ease, background-color 120ms ease;
+}
+
+.app-shell[data-page^="/profile/"] .profile-stat-links a:active {
+  transform: scale(.97);
+}
+
+.app-shell[data-page^="/profile/"] .profile-connections,
+.app-shell[data-page^="/profile/"] .profile-divider {
+  border-color: var(--line);
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .app-shell:is([data-page="/communities"], [data-page="/study"], [data-page="/opportunities"]) .ecosystem-list-item:hover,
+  .app-shell[data-page="/notifications"] .notification-row:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--brand-accent) 40%, var(--line));
+    box-shadow: 0 11px 26px rgb(23 37 31 / 8%);
+  }
+
+  .app-shell:is([data-page="/communities"], [data-page="/study"], [data-page="/opportunities"]) .ecosystem-list-item:hover h3 {
+    color: var(--brand-accent);
+  }
+}
+
+@media (max-width: 640px) {
+  .app-shell:is([data-page="/communities"], [data-page="/study"], [data-page="/opportunities"]) .ecosystem-header,
+  .app-shell[data-page="/notifications"] .notification-header {
+    padding: 21px 16px;
+    border-radius: 20px;
+  }
+
+  .app-shell:is([data-page="/communities"], [data-page="/study"], [data-page="/opportunities"]) .ecosystem-filters,
+  .app-shell[data-page="/study"] .ecosystem-tabs {
+    margin-right: 10px;
+    margin-left: 10px;
+  }
+
+  .app-shell:is([data-page="/communities"], [data-page="/study"], [data-page="/opportunities"]) .ecosystem-list-item {
+    padding: 14px;
+  }
+
+  .app-shell[data-page^="/profile/"] .profile-social-identity {
+    padding: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .action-submit-spinner,
+  .app-shell[data-page="/notifications"] .notification-dot,
+  .app-shell:is([data-page="/communities"], [data-page="/study"], [data-page="/opportunities"]) .ecosystem-header::after {
+    animation: none;
+  }
+
+  .navigation-route-loading .loading-placeholder {
+    animation: none;
   }
 }

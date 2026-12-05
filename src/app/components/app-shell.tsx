@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { createContext, useContext, useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { createContext, useContext, useEffect, useMemo, useState, type FormEvent as ReactFormEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import {
   Compass,
   GraduationCap,
@@ -78,6 +78,38 @@ function getNavigationLabel(pathname: string) {
   } as Record<string, string>)[section ?? ""] ?? "page";
 }
 
+function NavigationLoadingPreview() {
+  return (
+    <section className="route-loading navigation-route-loading" aria-hidden="true">
+      <header className="route-loading-heading">
+        <div className="route-loading-title">
+          <span className="loading-placeholder route-loading-kicker" />
+          <span className="loading-placeholder route-loading-headline" />
+        </div>
+        <span className="loading-placeholder route-loading-meta" />
+      </header>
+      <div className="route-loading-tabs">
+        <span className="loading-placeholder" />
+        <span className="loading-placeholder" />
+        <span className="loading-placeholder" />
+      </div>
+      <div className="route-loading-posts">
+        {[0, 1, 2].map((item) => (
+          <article className="route-loading-post" key={item}>
+            <span className="loading-placeholder route-loading-avatar" />
+            <div className="route-loading-copy">
+              <span className="loading-placeholder route-loading-author" />
+              <span className="loading-placeholder route-loading-line" />
+              <span className="loading-placeholder route-loading-line route-loading-line-short" />
+              <span className="loading-placeholder route-loading-actions" />
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export function AppShell({
   profile,
   children,
@@ -85,6 +117,9 @@ export function AppShell({
 }: AppShellProps) {
   const nestedOutlet = useContext(ShellOutletContext);
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const search = searchParams.toString();
+  const currentHref = `${pathname}${search ? `?${search}` : ""}`;
   const [contextEntry, setContextEntry] = useState<ShellContextEntry | null>(null);
   const [pendingRoute, setPendingRoute] = useState<{ href: string; label: string } | null>(null);
   const outlet = useMemo<ShellOutlet>(() => ({
@@ -97,7 +132,7 @@ export function AppShell({
   }), []);
   const active = getActivePage(pathname, profile.username);
   const activeContext = contextEntry?.pathname === pathname ? contextEntry.node : null;
-  const activePendingRoute = pendingRoute?.href === pathname ? null : pendingRoute;
+  const activePendingRoute = pendingRoute?.href === currentHref ? null : pendingRoute;
   const pendingActive = activePendingRoute ? getActivePage(activePendingRoute.href, profile.username) : null;
   const visibleActive = pendingActive ?? active;
   const handleNavigation = (event: ReactMouseEvent<HTMLElement>) => {
@@ -106,9 +141,28 @@ export function AppShell({
     const anchor = event.target.closest("a[href]");
     if (!(anchor instanceof HTMLAnchorElement) || anchor.target || anchor.hasAttribute("download")) return;
     const destination = new URL(anchor.href);
-    if (destination.origin !== window.location.origin || destination.pathname === pathname) return;
+    const destinationHref = `${destination.pathname}${destination.search}`;
+    if (destination.origin !== window.location.origin || destinationHref === currentHref) return;
     setPendingRoute({
-      href: destination.pathname,
+      href: destinationHref,
+      label: getNavigationLabel(destination.pathname),
+    });
+  };
+
+  const handleFormNavigation = (event: ReactFormEvent<HTMLElement>) => {
+    if (!(event.target instanceof HTMLFormElement) || event.target.method.toLowerCase() !== "get") return;
+    const form = event.target;
+    const destination = new URL(form.action, window.location.origin);
+    if (destination.origin !== window.location.origin) return;
+    const query = new URLSearchParams(destination.search);
+    new FormData(form).forEach((value, key) => {
+      if (typeof value === "string") query.append(key, value);
+    });
+    const queryString = query.toString();
+    const destinationHref = `${destination.pathname}${queryString ? `?${queryString}` : ""}`;
+    if (destinationHref === currentHref) return;
+    setPendingRoute({
+      href: destinationHref,
       label: getNavigationLabel(destination.pathname),
     });
   };
@@ -147,6 +201,7 @@ export function AppShell({
           : pathname === "/messages" ? "messages-inbox" : undefined}
         data-navigating={activePendingRoute ? "true" : undefined}
         onClickCapture={handleNavigation}
+        onSubmitCapture={handleFormNavigation}
       >
         <aside className="app-rail">
           <Link className="wordmark" href="/" aria-label="Campusly home">campusly<span>.</span></Link>
@@ -164,7 +219,6 @@ export function AppShell({
             ))}
           </nav>
           <PostComposer userId={profile.id} isPublic={profile.is_public} />
-          <CampuslyBuddy pathname={pathname} key={pathname} />
           <div className="rail-bottom">
             <ThemeToggle />
             <Link className="profile-link" href={`/profile/${profile.username}`} aria-label={`View profile, ${profile.full_name}`}>
@@ -176,6 +230,7 @@ export function AppShell({
             </form>
           </div>
         </aside>
+        <CampuslyBuddy pathname={pathname} key={pathname} />
         <section className="feed-column">
           <header className="mobile-app-header">
             <Link className="mobile-search" href="/explore" aria-label="Search students and posts">
@@ -192,8 +247,8 @@ export function AppShell({
               <button className="quiet-button" type="submit"><LogOut size={16} /> Log out</button>
             </form>
           </header>
-          <div className="campusly-page-stage" key={pathname}>
-            {children}
+          <div className="campusly-page-stage" key={pathname} aria-busy={activePendingRoute ? true : undefined}>
+            {activePendingRoute ? <NavigationLoadingPreview /> : children}
           </div>
         </section>
         <aside className="context-rail">

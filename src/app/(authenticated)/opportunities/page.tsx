@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowUpRight, BriefcaseBusiness, Search } from "lucide-react";
 import { AppShell } from "@/app/components/app-shell";
+import { ActionSubmitButton } from "@/app/components/action-submit-button";
 import { MigrationNotice } from "@/app/components/migration-notice";
 import { submitOpportunity, submitPublisherRequest, saveOpportunity } from "@/app/ecosystem-actions";
 import { getAuthenticatedAppContext } from "@/lib/supabase/authenticated-app-context";
@@ -24,7 +25,15 @@ export default async function OpportunitiesPage({ searchParams }: OpportunitiesP
     .limit(50);
   if (category) opportunityQuery = opportunityQuery.eq("category", category);
   if (query) opportunityQuery = opportunityQuery.ilike("title", `%${query}%`);
-  const opportunityResult = await opportunityQuery;
+  const [opportunityResult, savedResult, publisherResult] = await Promise.all([
+    opportunityQuery,
+    supabase.from("saved_opportunities").select("opportunity_id").eq("user_id", user.id),
+    supabase
+      .from("opportunity_publishers")
+      .select("organization_name, verification_status")
+      .eq("user_id", user.id)
+      .maybeSingle(),
+  ]);
   if (isMigrationMissing(opportunityResult.error)) {
     return (
       <AppShell profile={profile} active="opportunities">
@@ -33,17 +42,11 @@ export default async function OpportunitiesPage({ searchParams }: OpportunitiesP
     );
   }
   if (opportunityResult.error) throw new Error(`Could not load opportunities: ${opportunityResult.error.message}`);
+  if (savedResult.error) throw new Error(`Could not load saved opportunities: ${savedResult.error.message}`);
+  if (publisherResult.error) throw new Error(`Could not load publisher status: ${publisherResult.error.message}`);
 
-  const { data: saved } = await supabase
-    .from("saved_opportunities")
-    .select("opportunity_id")
-    .eq("user_id", user.id);
-  const savedIds = new Set((saved ?? []).map((item) => item.opportunity_id));
-  const { data: publisher } = await supabase
-    .from("opportunity_publishers")
-    .select("organization_name, verification_status")
-    .eq("user_id", user.id)
-    .maybeSingle();
+  const savedIds = new Set(savedResult.data.map((item) => item.opportunity_id));
+  const publisher = publisherResult.data;
 
   const categories = ["internship", "hackathon", "scholarship", "research", "competition", "fellowship", "workshop", "campus_event", "open_source", "entry_level_job"];
   const context = (
@@ -56,9 +59,10 @@ export default async function OpportunitiesPage({ searchParams }: OpportunitiesP
 
   return (
     <AppShell profile={profile} active="opportunities" context={context}>
-      <header className="ecosystem-header">
+      <header className="ecosystem-header opportunities-hub-header">
         <p className="eyebrow"><span className="eyebrow-mark" /> STUDENT OPPORTUNITIES</p>
         <h1>Opportunity board</h1>
+        <p className="ecosystem-intro">Find a next step that fits your curiosity.</p>
         <form className="ecosystem-search" action="/opportunities" role="search">
           <Search size={18} />
           <label className="visually-hidden" htmlFor="opportunity-search">Search opportunities</label>
@@ -100,7 +104,9 @@ export default async function OpportunitiesPage({ searchParams }: OpportunitiesP
                 <div className="ecosystem-actions">
                   <form action={saveOpportunity}>
                     <input type="hidden" name="opportunityId" value={opportunity.id} />
-                    <button className="button button-secondary" type="submit">{savedIds.has(opportunity.id) ? "Saved" : "Save"}</button>
+                    <ActionSubmitButton className="button button-secondary" pendingLabel="Saving…">
+                      {savedIds.has(opportunity.id) ? "Saved" : "Save"}
+                    </ActionSubmitButton>
                   </form>
                   <Link className="icon-link" href={`/opportunities/${opportunity.id}`} aria-label={`Open ${opportunity.title}`}><ArrowUpRight size={16} /></Link>
                 </div>
@@ -120,7 +126,9 @@ export default async function OpportunitiesPage({ searchParams }: OpportunitiesP
         ) : (
           <form className="ecosystem-form" action={submitPublisherRequest}>
             <label className="ecosystem-form-wide">Organization name<input name="organizationName" required maxLength={120} /></label>
-            <button className="button button-dark ecosystem-form-wide" type="submit">Request publisher access</button>
+            <ActionSubmitButton className="button button-dark ecosystem-form-wide" pendingLabel="Requesting…">
+              Request publisher access
+            </ActionSubmitButton>
           </form>
         )}
         {publisher?.verification_status === "verified" && (
@@ -134,7 +142,9 @@ export default async function OpportunitiesPage({ searchParams }: OpportunitiesP
             <label className="ecosystem-form-wide">Description<textarea name="description" required maxLength={6000} /></label>
             <label className="ecosystem-form-wide">Eligibility<textarea name="eligibility" maxLength={1000} /></label>
             <label className="ecosystem-form-wide">Application link<input name="applicationUrl" type="url" placeholder="https://" /></label>
-            <button className="button button-dark ecosystem-form-wide" type="submit">Submit for approval</button>
+            <ActionSubmitButton className="button button-dark ecosystem-form-wide" pendingLabel="Submitting…">
+              Submit for approval
+            </ActionSubmitButton>
           </form>
         )}
       </details>

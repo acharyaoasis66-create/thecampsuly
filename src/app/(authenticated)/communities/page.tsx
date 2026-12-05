@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowUpRight, Plus, Search, UsersRound } from "lucide-react";
 import { AppShell } from "@/app/components/app-shell";
+import { ActionSubmitButton } from "@/app/components/action-submit-button";
 import { MigrationNotice } from "@/app/components/migration-notice";
 import { submitCreateCommunity, joinCommunity } from "@/app/ecosystem-actions";
 import { getAuthenticatedAppContext } from "@/lib/supabase/authenticated-app-context";
@@ -23,7 +24,13 @@ export default async function CommunitiesPage({ searchParams }: CommunitiesPageP
     .limit(60);
   if (category) communitiesQuery = communitiesQuery.eq("category", category);
   if (query) communitiesQuery = communitiesQuery.ilike("name", `%${query}%`);
-  const communitiesResult = await communitiesQuery;
+  const [communitiesResult, membershipsResult] = await Promise.all([
+    communitiesQuery,
+    supabase
+      .from("community_memberships")
+      .select("community_id, role, status")
+      .eq("user_id", user.id),
+  ]);
   if (isMigrationMissing(communitiesResult.error)) {
     return (
       <AppShell profile={profile} active="communities">
@@ -32,13 +39,10 @@ export default async function CommunitiesPage({ searchParams }: CommunitiesPageP
     );
   }
   if (communitiesResult.error) throw new Error(`Could not load communities: ${communitiesResult.error.message}`);
+  if (membershipsResult.error) throw new Error(`Could not load community memberships: ${membershipsResult.error.message}`);
 
-  const { data: memberships } = await supabase
-    .from("community_memberships")
-    .select("community_id, role, status")
-    .eq("user_id", user.id);
   const membershipByCommunity = new Map(
-    (memberships ?? []).map((membership) => [membership.community_id, membership]),
+    membershipsResult.data.map((membership) => [membership.community_id, membership]),
   );
 
   const categories = [...new Set(communitiesResult.data.map((community) => community.category))].slice(0, 12);
@@ -53,9 +57,10 @@ export default async function CommunitiesPage({ searchParams }: CommunitiesPageP
 
   return (
     <AppShell profile={profile} active="communities" context={context}>
-      <header className="ecosystem-header">
+      <header className="ecosystem-header community-hub-header">
         <p className="eyebrow"><span className="eyebrow-mark" /> STUDENT CIRCLES</p>
         <h1>Communities</h1>
+        <p className="ecosystem-intro">Find your people, build something together.</p>
         <form className="ecosystem-search" action="/communities" role="search">
           <Search size={18} />
           <label className="visually-hidden" htmlFor="community-search">Search communities</label>
@@ -104,9 +109,12 @@ export default async function CommunitiesPage({ searchParams }: CommunitiesPageP
                     <form action={joinCommunity}>
                       <input type="hidden" name="communityId" value={community.id} />
                       <input type="hidden" name="status" value={community.visibility === "private" ? "pending" : "active"} />
-                      <button className="button button-signal" type="submit">
+                      <ActionSubmitButton
+                        className="button button-signal"
+                        pendingLabel={community.visibility === "private" ? "Requesting…" : "Joining…"}
+                      >
                         {community.visibility === "private" ? "Request" : "Join"}
-                      </button>
+                      </ActionSubmitButton>
                     </form>
                   )}
                 </article>
@@ -125,7 +133,9 @@ export default async function CommunitiesPage({ searchParams }: CommunitiesPageP
           <label>Visibility<select name="visibility"><option value="public">Public</option><option value="private">Private</option></select></label>
           <label className="ecosystem-form-wide">Description<textarea name="description" required maxLength={600} /></label>
           <label className="ecosystem-form-wide">Community rules<textarea name="rules" maxLength={2000} placeholder="Optional guidelines for members" /></label>
-          <button className="button button-dark ecosystem-form-wide" type="submit">Create community</button>
+          <ActionSubmitButton className="button button-dark ecosystem-form-wide" pendingLabel="Creating…">
+            Create community
+          </ActionSubmitButton>
         </form>
       </details>
     </AppShell>

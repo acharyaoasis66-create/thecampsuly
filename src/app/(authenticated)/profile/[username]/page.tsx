@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowUpRight, LockKeyhole } from "lucide-react";
 import { AppShell } from "@/app/components/app-shell";
+import { ActionSubmitButton } from "@/app/components/action-submit-button";
 import { Avatar } from "@/app/components/avatar";
 import { FeedList } from "@/app/components/feed-list";
 import { FollowButton } from "@/app/components/follow-button";
@@ -89,7 +90,9 @@ export default async function ProfilePage({
                 {(profile.is_public || relationshipResult.data?.status === "active") && (
                   <form action={startDirectMessage}>
                     <input type="hidden" name="username" value={profile.username} />
-                    <button className="button button-secondary profile-message" type="submit">Message</button>
+                    <ActionSubmitButton className="button button-secondary profile-message" pendingLabel="Opening…">
+                      Message
+                    </ActionSubmitButton>
                   </form>
                 )}
                 <FollowButton profileId={profile.id} initialStatus={relationshipResult.data?.status ?? null} />
