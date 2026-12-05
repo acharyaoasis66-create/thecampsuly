@@ -264,6 +264,7 @@ export type Database = {
           created_at: string
           id: string
           is_read: boolean
+          message_id: string | null
           notification_type: string
           post_id: string | null
           recipient_id: string
@@ -275,6 +276,7 @@ export type Database = {
           created_at?: string
           id?: string
           is_read?: boolean
+          message_id?: string | null
           notification_type: string
           post_id?: string | null
           recipient_id: string
@@ -285,6 +287,7 @@ export type Database = {
           created_at?: string
           id?: string
           is_read?: boolean
+          message_id?: string | null
           notification_type?: string
           post_id?: string | null
           recipient_id?: string
@@ -302,6 +305,13 @@ export type Database = {
             columns: ["comment_id"]
             isOneToOne: false
             referencedRelation: "comments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "messages"
             referencedColumns: ["id"]
           },
           {
@@ -1012,6 +1022,10 @@ export type Database = {
         Args: { p_conversation_id: string; p_user_ids: string[] }
         Returns: undefined
       }
+      get_unread_message_counts: {
+        Args: Record<PropertyKey, never>
+        Returns: { conversation_id: string; unread_count: number }[]
+      }
       is_conversation_admin: {
         Args: { p_conversation_id: string }
         Returns: boolean
@@ -1138,6 +1152,10 @@ export type Database = {
       is_platform_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       mark_notifications_read: {
         Args: { p_notification_ids: string[] }
+        Returns: number
+      }
+      mark_conversation_messages_read: {
+        Args: { p_conversation_id: string }
         Returns: number
       }
       remove_social_post: { Args: { p_post_id: string }; Returns: string[] }

@@ -514,46 +514,6 @@ export async function createGroupMessage(formData: FormData): Promise<void> {
   redirect(`/messages/${conversationId}`);
 }
 
-export type MessageActionResult =
-  | { error: string }
-  | { message: { id: string; conversation_id: string; sender_id: string; content: string; created_at: string } };
-
-export async function sendConversationMessage(
-  conversationId: string,
-  rawContent: string,
-): Promise<MessageActionResult> {
-  if (!isSupabaseConfigured()) return { error: "Messaging is not configured." };
-  const parsed = z.string().trim().min(1).max(4000).safeParse(rawContent);
-  if (!parsed.success) return { error: "Message must contain 1 to 4000 characters." };
-  const supabase = await createClient();
-  const { data: { user }, error: authError } = await supabase.auth.getUser();
-  if (authError || !user) return { error: "Your session has expired. Sign in again." };
-  const { data, error } = await supabase
-    .from("messages")
-    .insert({
-      conversation_id: conversationId,
-      sender_id: user.id,
-      content: parsed.data,
-    })
-    .select("id, conversation_id, sender_id, content, created_at")
-    .single();
-  if (error) return { error: `Could not send this message: ${error.message}` };
-  return { message: data };
-}
-
-export async function markConversationRead(conversationId: string): Promise<{ error?: string }> {
-  if (!isSupabaseConfigured()) return { error: "Messaging is not configured." };
-  const supabase = await createClient();
-  const { data: { user }, error: authError } = await supabase.auth.getUser();
-  if (authError || !user) return { error: "Your session has expired." };
-  const { error } = await supabase
-    .from("conversation_members")
-    .update({ last_read_at: new Date().toISOString() })
-    .eq("conversation_id", conversationId)
-    .eq("user_id", user.id);
-  return error ? { error: `Could not update read status: ${error.message}` } : {};
-}
-
 export async function pinConversation(formData: FormData): Promise<void> {
   requireSupabase();
   const conversationId = String(formData.get("conversationId") ?? "");

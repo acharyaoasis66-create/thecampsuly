@@ -26,6 +26,12 @@ export async function signIn(
 
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
+  if (error?.code === "invalid_credentials") {
+    return { error: "That email and password combination didn’t work. Check both and try again." };
+  }
+  if (error?.code === "email_not_confirmed") {
+    return { error: "Please verify your email using the link we sent before signing in." };
+  }
   if (error) return { error: error.message };
   redirect("/home");
 }
@@ -36,17 +42,12 @@ export async function signUp(
 ): Promise<FormState> {
   const parsed = credentialsSchema.extend({
     name: z.string().trim().min(1, "Enter your name.").max(80),
-    confirmPassword: z.string(),
   }).safeParse({
     email: formData.get("email"),
     password: formData.get("password"),
     name: formData.get("name"),
-    confirmPassword: formData.get("confirmPassword"),
   });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
-  if (parsed.data.password !== parsed.data.confirmPassword) {
-    return { error: "Those passwords do not match." };
-  }
   if (!isSupabaseConfigured()) {
     return { error: "Authentication is not configured yet. Add the Supabase URL and publishable key to .env.local." };
   }

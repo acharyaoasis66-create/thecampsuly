@@ -140,6 +140,9 @@ export function AppShell({
     <ShellOutletContext.Provider value={outlet}>
       <main
         className="app-shell"
+        data-route={pathname.startsWith("/messages/")
+          ? "message-thread"
+          : pathname === "/messages" ? "messages-inbox" : undefined}
         data-navigating={activePendingRoute ? "true" : undefined}
         onClickCapture={handleNavigation}
       >

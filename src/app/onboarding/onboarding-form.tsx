@@ -36,36 +36,39 @@ export function OnboardingForm({
         Name
         <input name="fullName" required minLength={1} maxLength={80} defaultValue={initialProfile.full_name} autoComplete="name" />
       </label>
-      <label>
-        College or university <span className="optional-label">Optional</span>
-        <input name="institution" maxLength={120} placeholder="Where do you study?" defaultValue={initialProfile.institution_name ?? ""} />
-      </label>
-      <div className="field-pair">
+      <details className="onboarding-optional-fields" open={isEditing}>
+        <summary>{isEditing ? "Profile details" : "Add a little more (optional)"}</summary>
         <label>
-          Course or field <span className="optional-label">Optional</span>
-          <input name="course" maxLength={120} placeholder="What are you into?" defaultValue={initialProfile.course ?? ""} />
+          College or university <span className="optional-label">Optional</span>
+          <input name="institution" maxLength={120} placeholder="e.g. North Coast University" defaultValue={initialProfile.institution_name ?? ""} />
+        </label>
+        <div className="field-pair">
+          <label>
+            Course or field <span className="optional-label">Optional</span>
+            <input name="course" maxLength={120} placeholder="e.g. Environmental science" defaultValue={initialProfile.course ?? ""} />
+          </label>
+          <label>
+            Graduation year <span className="optional-label">Optional</span>
+            <input name="graduationYear" type="number" min={2020} max={2040} placeholder="2028" defaultValue={initialProfile.graduation_year ?? ""} />
+          </label>
+        </div>
+        <label>
+          A line about you <span className="optional-label">Optional</span>
+          <textarea name="bio" maxLength={240} rows={3} placeholder="What are you learning, making, or curious about?" defaultValue={initialProfile.bio ?? ""} />
         </label>
         <label>
-          Graduation year <span className="optional-label">Optional</span>
-          <input name="graduationYear" type="number" min={2020} max={2040} placeholder="2028" defaultValue={initialProfile.graduation_year ?? ""} />
+          Interests <span className="optional-label">Optional · comma-separated</span>
+          <input name="interests" maxLength={500} placeholder="Design, robotics, climate" defaultValue={initialProfile.interests.join(", ")} />
         </label>
-      </div>
-      <label>
-        A line about you <span className="optional-label">Optional</span>
-        <textarea name="bio" maxLength={240} rows={3} placeholder="What are you learning, making, or curious about?" defaultValue={initialProfile.bio ?? ""} />
-      </label>
-      <label>
-        Interests <span className="optional-label">Optional · comma-separated</span>
-        <input name="interests" maxLength={500} placeholder="Design, robotics, climate" defaultValue={initialProfile.interests.join(", ")} />
-      </label>
-      <label>
-        Skills <span className="optional-label">Optional · comma-separated</span>
-        <input name="skills" maxLength={500} placeholder="Writing, Python, photography" defaultValue={initialProfile.skills.join(", ")} />
-      </label>
-      <label className="privacy-toggle">
-        <input name="isPublic" type="checkbox" defaultChecked={initialProfile.is_public} />
-        <span><strong>Public profile</strong><small>Other signed-in students can find your profile and posts. You can change this anytime.</small></span>
-      </label>
+        <label>
+          Skills <span className="optional-label">Optional · comma-separated</span>
+          <input name="skills" maxLength={500} placeholder="Writing, Python, photography" defaultValue={initialProfile.skills.join(", ")} />
+        </label>
+        <label className="privacy-toggle">
+          <input name="isPublic" type="checkbox" defaultChecked={initialProfile.is_public} />
+          <span><strong>Public profile</strong><small>Other signed-in students can find your profile and posts. You can change this anytime.</small></span>
+        </label>
+      </details>
       {state.error && <p className="form-message form-error" role="alert">{state.error}</p>}
       <button className="button button-signal auth-submit" type="submit" disabled={pending}>
         {pending ? "Saving…" : isEditing ? "Save profile" : "Create my profile"} <ArrowUpRight size={16} />

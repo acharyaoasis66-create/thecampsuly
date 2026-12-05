@@ -22,6 +22,7 @@ const descriptions: Record<string, string> = {
   reply: "replied to your comment",
   repost: "reposted your note",
   mention: "mentioned you",
+  message: "sent you a message",
 };
 
 function dateLabel(value: string) {
@@ -32,9 +33,11 @@ function dateLabel(value: string) {
 export function NotificationsList({
   initialNotifications,
   actors,
+  conversationByMessageId,
 }: {
   initialNotifications: NotificationRow[];
   actors: NotificationActor[];
+  conversationByMessageId: Record<string, string>;
 }) {
   const [notifications, setNotifications] = useState(initialNotifications);
   const [pending, setPending] = useState(false);
@@ -84,11 +87,16 @@ export function NotificationsList({
       {error && <p className="form-message form-error" role="alert">{error}</p>}
       {notifications.map((notification) => {
         const actor = actorById.get(notification.actor_id);
-        const href = notification.post_id
-          ? `/post/${notification.post_id}`
-          : actor
-            ? `/profile/${actor.username}`
-            : "/notifications";
+        const conversationId = notification.message_id
+          ? conversationByMessageId[notification.message_id]
+          : undefined;
+        const href = conversationId
+          ? `/messages/${conversationId}`
+          : notification.post_id
+            ? `/post/${notification.post_id}`
+            : actor
+              ? `/profile/${actor.username}`
+              : "/notifications";
         return (
           <Link className={`notification-row${notification.is_read ? "" : " notification-unread"}`} href={href} key={notification.id}>
             {actor ? <Avatar name={actor.full_name} src={actor.avatar_url} /> : <Avatar name="Student" src={null} />}

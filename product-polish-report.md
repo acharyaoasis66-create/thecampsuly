@@ -1,0 +1,95 @@
+# Campusly product polish report
+
+Date: 2026-12-05
+
+## Summary
+
+This pass prioritized messaging reliability and mobile layout, then simplified account entry and made the existing CSS campus illustration more dimensional. No application-wide redesign or new runtime dependency was introduced.
+
+## 1. Mobile messaging layout
+
+### Root cause
+
+The mobile shell placed the Create Post control at a fixed bottom offset while the bottom navigation was also fixed to the viewport. The message composer itself remained in normal document flow inside a thread sized from `100svh`, with a fixed shell bottom spacer. When the on-screen keyboard changed the visual viewport, that sizing did not follow it; the composer, floating post action, and navigation could compete for the same bottom area.
+
+### Changes
+
+- The Create Post floating action is hidden on both the inbox and conversation routes; it no longer competes with message controls.
+- Conversation layout uses a flexible stream and composer, not an absolutely positioned composer. The app reads `visualViewport` changes, updates its visible-height variable, and hides the bottom navigation while the keyboard is open.
+- Safe-area insets are included in the shell, composer, and navigation spacing.
+- The textarea grows with content up to 160px, then scrolls internally. The Send target is at least 48px high and retains a visible label.
+- Conversation history scrolls independently. New messages keep the viewport at the bottom only when the user was already there; older history can be loaded in stable 100-message pages without losing the scroll position.
+- Conversation changes remount the thread so messages and drafts from one conversation cannot bleed into another.
+
+The mobile CSS applies across the full `max-width: 700px` range, including the requested 320, 360, 375, 390, 412, and 430px widths; tablet and desktop use the bounded-height thread layout. These widths were code-reviewed, but not exercised in a live browser during this pass.
+
+## 2. Messaging latency and reliability
+
+### Findings
+
+- Outgoing messages were already inserted optimistically, so the prior UI did not wait for the database before showing a bubble. However, the sending path then crossed a Next.js server-action request, performed another server-side `getUser()`, and finally called Supabase. It also serialized sends behind one `isSending` flag and removed failed bubbles rather than offering retry.
+- The conversation subscribed to Realtime, but the code also initiated a separate catch-up fetch and polled every 15 seconds. Realtime delivery, inbox previews, and unread state were not connected end-to-end.
+- Conversation history initially fetched only the latest 100 rows and had no way to retrieve older messages.
+- The existing message RLS policy already requires the authenticated sender and conversation membership. It remains in place; direct browser inserts still go through Supabase RLS.
+
+### Changes
+
+- Sends now write directly through the authenticated browser Supabase client. A client-generated UUID is used as the persisted message primary key, allowing the Realtime event, insert response, and retry to reconcile to one record without a schema change or duplicate insert.
+- Optimistic bubbles show Sending, Sent only after persistence is confirmed, or Not sent with a Retry action. Multiple distinct messages can be sent while earlier inserts are in flight.
+- One subscription is maintained per open conversation and cleaned up on route changes. Reconnection, visibility restoration, and network recovery trigger persisted-data catch-up; the recurring 15-second polling loop is removed.
+- Event IDs are deduplicated and messages are ordered by timestamp and ID. Catch-up follows a cursor until the missed batch is exhausted.
+- A single RLS-filtered inbox subscription updates previews and unread badges. Reading a conversation updates its last-read timestamp and marks that conversation’s durable message notifications as read.
+- A new migration adds message notifications, an RLS-respecting unread-count function, and a conversation-scoped notification-read function. It does not grant users access to other members’ messages.
+
+## 3. Authentication UX
+
+- Signup now asks for name, email, and one password; the redundant password-confirmation field was removed. Name and password requirements are explained inline.
+- Login/signup navigation is available in both directions. Password visibility controls are available on login, signup, reset, and onboarding is kept focused on the required username/name.
+- Forgot-password and reset-password routes use existing Supabase Auth methods. Recovery responses avoid confirming whether an email belongs to an account; expired links return an actionable error. Email confirmation behavior after signup is unchanged.
+- Optional campus, course, year, bio, interests, and skills are grouped in a collapsed onboarding section for new profiles. Existing profiles open that section for editing.
+- Existing login, session cookies, redirects, RLS, and account data were not changed. No OAuth provider or service credential was added.
+
+## 4. 3D experience
+
+- The existing landing campus illustration now has stronger depth and hover parallax using CSS 3D transforms.
+- Login, signup, recovery, reset, and onboarding headers share a small interactive Campusly orbit mark, representing students connected around a campus.
+- No Three.js/React Three Fiber dependency, model, texture, asset request, or continuous animation loop was added. Both visuals have useful static CSS fallbacks, and transforms are disabled for reduced-motion preferences. The effect therefore adds no 3D asset download or WebGL context cost.
+
+## 5. Before-and-after measurements
+
+| Stage | Before (code path) | After (instrumented path) | Runtime result |
+|---|---|---|---|
+| Local send feedback | Optimistic bubble existed; no measured paint timing or delivery state | Two animation frames after the optimistic state update are logged as `local-feedback` | Not captured; no live authenticated session was available |
+| Persistence | Browser → server action → server `getUser()` → Supabase insert → response | Browser → Supabase insert under RLS; logs `persistence` duration | Not captured against a live Supabase project |
+| Subscription setup | Realtime subscription plus overlapping initial sync/polling behavior | Subscription-ready time logged as `subscription-ready`; no recurring poll | Not captured against a live project |
+| Incoming event | Open thread handled inserts, but inbox preview/unread state did not update live | Thread and inbox handlers deduplicate and apply incoming rows; handler cost logged as `realtime-event` | Event transit latency not measured; handler timing alone is not network delivery latency |
+| Catch-up query | Repeated 15-second query plus focus/online and subscription sync | Cursor catch-up on subscribe, reconnect, visibility, and online; query duration/rows logged as `sync` | Not captured |
+
+Measurements are intentionally not fabricated. In development, the browser console emits the listed stage timings. To establish before/after latency numbers, run two authenticated accounts against a project with the migrations applied and measure WebSocket event transit under desktop, mobile, and throttled-network conditions.
+
+## 6. Verification and test results
+
+### Completed
+
+- Source TypeScript check passed with a temporary config that excludes stale generated `.next` files.
+- ESLint passed on all modified TypeScript/TSX files.
+- `git diff --check` passed.
+- RLS behavior was inspected in the existing messaging policies; the application continues to rely on them.
+- No browser session, two-account Supabase test, or keyboard/device emulation was run.
+
+### Not run
+
+- The requested 320/360/375/390/412/430px browser matrix; tablet/desktop rendering; opening the real mobile keyboard; long-history scroll testing.
+- Two-account send/receive, rapid-send, retry after a real network failure, disconnect/reconnect, ordering, duplicate, or live notification tests.
+- Signup, verification, existing-account login, invalid credentials, password recovery, expired recovery link, session expiry, and account-switching tests against Supabase.
+- Reduced-motion and device-performance profiling.
+
+The normal workspace `tsc` command also reads existing generated `.next/types/validator.ts` entries for route files that are no longer present, and reports those stale generated references. The `.next` directory was not altered, in accordance with the request to avoid interfering with development output.
+
+## 7. Remaining limitations
+
+- Apply `supabase/migrations/20261205183000_message_notifications.sql` to the intended Supabase project before using the new unread-count and message-notification paths. This workspace has no linked/authenticated Supabase CLI session, and no remote migration was applied.
+- Real Realtime delivery, RLS behavior against a live project, and desktop/mobile latency remain unverified. Network transit is not inferred from local handler timings.
+- The notification screen reads durable message notifications on navigation/refresh; it does not yet subscribe to notification inserts while that screen is already open.
+- Recovery links require the deployed app URL to be allowed in Supabase Auth redirect URL settings.
+- The 3D effect is intentionally limited to the landing illustration and authentication brand mark; it uses CSS rather than a full 3D scene.

@@ -33,6 +33,7 @@ export default async function MessageDetailPage({
       .select("id, conversation_id, sender_id, content, created_at")
       .eq("conversation_id", id)
       .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
       .limit(100),
   ]);
   if (membersResult.error) throw new Error(`Could not load conversation members: ${membersResult.error.message}`);
@@ -87,6 +88,7 @@ export default async function MessageDetailPage({
     <AppShell profile={profile} active="messages" context={context}>
       {query.error && <p className="form-message form-error ecosystem-message" role="alert">{query.error}</p>}
       <MessagesThread
+        key={id}
         conversationId={id}
         currentUserId={user.id}
         initialMessages={messages}
