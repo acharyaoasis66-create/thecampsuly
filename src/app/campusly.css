@@ -2969,11 +2969,8 @@ button:active:not(:disabled) {
   font-weight: 700;
   line-height: 1.35;
   pointer-events: none;
-  animation: campusly-buddy-reaction-pop 160ms cubic-bezier(.2, .8, .2, 1) both;
-}
-
-.campusly-buddy-reaction-returning {
-  animation: campusly-buddy-reaction-pop 160ms ease-out both, campusly-buddy-reaction-fade 680ms ease-out both;
+  animation: campusly-buddy-reaction-pop 160ms cubic-bezier(.2, .8, .2, 1) both,
+    campusly-buddy-reaction-fade 1250ms ease-out both;
 }
 
 .campusly-buddy-trigger:focus-visible,
@@ -3212,12 +3209,6 @@ button:active:not(:disabled) {
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
-@keyframes campusly-buddy-return {
-  from { transform: translate3d(var(--pip-return-x), var(--pip-return-y), 0) rotate(-8deg) scale(1.12); }
-  72% { transform: translate3d(-5px, -7px, 0) rotate(12deg) scale(.96); }
-  to { transform: translate3d(0, 0, 0) rotate(360deg) scale(1); }
-}
-
 @keyframes campusly-buddy-reaction-pop {
   from { opacity: 0; transform: translateY(4px) scale(.96); }
   to { opacity: 1; transform: translateY(0) scale(1); }
@@ -3314,7 +3305,6 @@ button:active:not(:disabled) {
 @media (prefers-reduced-motion: reduce) {
   .campusly-buddy-trigger,
   .campusly-buddy-trigger svg,
-  .campusly-buddy-trigger.campusly-buddy-returning,
   .campusly-buddy-eyes,
   .campusly-buddy-wing,
   .campusly-buddy-card,

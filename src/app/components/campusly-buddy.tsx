@@ -16,6 +16,34 @@ type BuddyRideDialogue = {
   return: string;
 };
 
+type BuddyPhysics = {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  rotation: number;
+  angularVelocity: number;
+  squash: number;
+  phase: "idle" | "held" | "dragging" | "flight" | "return";
+  lastFrame: number | null;
+  home: { left: number; top: number; width: number; height: number } | null;
+  lastImpactAt: number;
+};
+
+const initialPhysics: BuddyPhysics = {
+  x: 0,
+  y: 0,
+  vx: 0,
+  vy: 0,
+  rotation: 0,
+  angularVelocity: 0,
+  squash: 0,
+  phase: "idle",
+  lastFrame: null,
+  home: null,
+  lastImpactAt: -10000,
+};
+
 const buddyRideDialogues: BuddyRideDialogue[] = [
   {
     pickup: "A field trip? I call the window seat.",
@@ -103,32 +131,246 @@ function getBuddyTip(pathname: string): BuddyTip {
 export function CampuslyBuddy({ pathname }: { pathname: string }) {
   const [isOpen, setIsOpen] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
-  const [isReturning, setIsReturning] = useState(false);
-  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+  const [isPhysicsActive, setIsPhysicsActive] = useState(false);
+  const [reaction, setReaction] = useState<string | null>(null);
   const [origin, setOrigin] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
-  const [dialogue, setDialogue] = useState<BuddyRideDialogue | null>(null);
-  const [reactionPhase, setReactionPhase] = useState<"pickup" | "return" | null>(null);
-  const [reactionPosition, setReactionPosition] = useState<{ left: number; top: number } | null>(null);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const reactionRef = useRef<HTMLDivElement>(null);
+  const physicsRef = useRef<BuddyPhysics>({ ...initialPhysics });
+  const animationFrameRef = useRef<number | null>(null);
+  const reactionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const visibleRef = useRef(true);
+  const startPhysicsLoopRef = useRef<() => void>(() => undefined);
+  const resizeHandlerRef = useRef<() => void>(() => undefined);
+  const activeDialogueRef = useRef<BuddyRideDialogue | null>(null);
   const gestureRef = useRef<{
     pointerId: number;
     startX: number;
     startY: number;
-    bounds: { left: number; top: number; right: number; bottom: number; width: number; height: number };
+    startOffsetX: number;
+    startOffsetY: number;
+    lastX: number;
+    lastY: number;
+    lastTime: number;
+    velocityX: number;
+    velocityY: number;
+    previousPhase: BuddyPhysics["phase"];
     clickTarget: HTMLElement | null;
     moved: boolean;
   } | null>(null);
   const dialogueIndexRef = useRef(0);
   const suppressClickRef = useRef(false);
-  const returnTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tip = getBuddyTip(pathname);
 
   useEffect(() => {
+    const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const updatePreference = () => setPrefersReducedMotion(mediaQuery.matches);
+    updatePreference();
+    mediaQuery.addEventListener("change", updatePreference);
     return () => {
-      if (returnTimerRef.current) clearTimeout(returnTimerRef.current);
+      mediaQuery.removeEventListener("change", updatePreference);
     };
   }, []);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const observer = typeof IntersectionObserver === "undefined"
+      ? null
+      : new IntersectionObserver(([entry]) => {
+          visibleRef.current = entry.isIntersecting;
+          if (!entry.isIntersecting && animationFrameRef.current !== null) {
+            cancelAnimationFrame(animationFrameRef.current);
+            animationFrameRef.current = null;
+            physicsRef.current.lastFrame = null;
+          } else if (entry.isIntersecting) {
+            resizeHandlerRef.current();
+            startPhysicsLoopRef.current();
+          }
+        });
+    observer?.observe(container);
+
+    function handleVisibilityChange() {
+      if (document.hidden && animationFrameRef.current !== null) {
+        cancelAnimationFrame(animationFrameRef.current);
+        animationFrameRef.current = null;
+        physicsRef.current.lastFrame = null;
+      } else if (!document.hidden) {
+        startPhysicsLoopRef.current();
+      }
+    }
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      observer?.disconnect();
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      if (animationFrameRef.current !== null) cancelAnimationFrame(animationFrameRef.current);
+      if (reactionTimerRef.current) clearTimeout(reactionTimerRef.current);
+    };
+  }, []);
+
+  function showReaction(text: string, duration = 1250) {
+    setReaction(text);
+    if (reactionTimerRef.current) clearTimeout(reactionTimerRef.current);
+    reactionTimerRef.current = setTimeout(() => {
+      setReaction(null);
+      reactionTimerRef.current = null;
+    }, duration);
+  }
+
+  function updateReactionPosition() {
+    const trigger = triggerRef.current;
+    const bubble = reactionRef.current;
+    if (!trigger || !bubble) return;
+    const bounds = trigger.getBoundingClientRect();
+    const bubbleWidth = bubble.offsetWidth;
+    const bubbleHeight = bubble.offsetHeight;
+    const preferredTop = bounds.top - bubbleHeight - 10;
+    bubble.style.left = `${Math.max(12, Math.min(bounds.left + bounds.width / 2 - bubbleWidth / 2, window.innerWidth - bubbleWidth - 12))}px`;
+    bubble.style.top = `${Math.max(12, Math.min(preferredTop >= 12 ? preferredTop : bounds.bottom + 8, window.innerHeight - bubbleHeight - 12))}px`;
+  }
+
+  function applyPhysicsTransform() {
+    const trigger = triggerRef.current;
+    if (!trigger) return;
+    const physics = physicsRef.current;
+    const speed = Math.hypot(physics.vx, physics.vy);
+    const stretch = Math.min(0.28, speed / 4200 + physics.squash);
+    const verticalMotion = Math.abs(physics.vy) > Math.abs(physics.vx);
+    const scaleX = verticalMotion ? 1 - stretch * 0.55 : 1 + stretch;
+    const scaleY = verticalMotion ? 1 + stretch : 1 - stretch * 0.55;
+    trigger.style.transform =
+      `translate3d(${physics.x}px, ${physics.y}px, 0) rotate(${physics.rotation}rad) scale(${scaleX}, ${scaleY})`;
+    updateReactionPosition();
+  }
+
+  function startPhysicsLoop() {
+    if (
+      animationFrameRef.current !== null ||
+      !visibleRef.current ||
+      document.hidden ||
+      (physicsRef.current.phase !== "flight" && physicsRef.current.phase !== "return")
+    ) return;
+
+    const frame = (timestamp: number) => {
+      animationFrameRef.current = null;
+      const physics = physicsRef.current;
+      if (
+        !visibleRef.current ||
+        document.hidden ||
+        (physics.phase !== "flight" && physics.phase !== "return")
+      ) {
+        physics.lastFrame = null;
+        return;
+      }
+
+      const elapsed = physics.lastFrame === null ? 0 : (timestamp - physics.lastFrame) / 1000;
+      const delta = Math.min(Math.max(elapsed, 0), 0.032);
+      physics.lastFrame = timestamp;
+
+      if (delta > 0) {
+        if (physics.phase === "flight") {
+          physics.vy += (prefersReducedMotion ? 360 : 1500) * delta;
+          const airResistance = Math.exp(-0.52 * delta);
+          physics.vx *= airResistance;
+          physics.vy *= airResistance;
+          physics.angularVelocity *= Math.exp(-1.15 * delta);
+          physics.x += physics.vx * delta;
+          physics.y += physics.vy * delta;
+          physics.rotation += physics.angularVelocity * delta;
+          physics.squash *= Math.exp(-10 * delta);
+
+          const home = physics.home;
+          if (home) {
+            const maxX = Math.max(8, window.innerWidth - 8 - home.width - home.left);
+            const minX = Math.min(8 - home.left, maxX);
+            const maxY = Math.max(8, window.innerHeight - 8 - home.height - home.top);
+            const minY = Math.min(8 - home.top, maxY);
+            const restitution = prefersReducedMotion ? 0.24 : 0.52;
+            let impactSpeed = 0;
+            if (physics.x < minX) {
+              physics.x = minX;
+              impactSpeed = Math.max(impactSpeed, Math.abs(physics.vx));
+              physics.vx = Math.abs(physics.vx) * restitution;
+            } else if (physics.x > maxX) {
+              physics.x = maxX;
+              impactSpeed = Math.max(impactSpeed, Math.abs(physics.vx));
+              physics.vx = -Math.abs(physics.vx) * restitution;
+            }
+            if (physics.y < minY) {
+              physics.y = minY;
+              impactSpeed = Math.max(impactSpeed, Math.abs(physics.vy));
+              physics.vy = Math.abs(physics.vy) * restitution;
+            } else if (physics.y > maxY) {
+              physics.y = maxY;
+              impactSpeed = Math.max(impactSpeed, Math.abs(physics.vy));
+              physics.vy = -Math.abs(physics.vy) * restitution;
+            }
+            if (impactSpeed > 190) {
+              physics.squash = Math.min(0.34, 0.08 + impactSpeed / 2600);
+              physics.angularVelocity += Math.sign(physics.vx || physics.vy) * Math.min(2.4, impactSpeed / 650);
+              if (impactSpeed > 280 && timestamp - physics.lastImpactAt > 650) {
+                showReaction(impactSpeed > 720 ? "OWWW!" : "OOP!");
+                physics.lastImpactAt = timestamp;
+              }
+            }
+          }
+
+          if (Math.hypot(physics.vx, physics.vy) < 24) {
+            physics.phase = "return";
+            physics.lastFrame = timestamp;
+            if (activeDialogueRef.current) showReaction(activeDialogueRef.current.return, 1500);
+          }
+        } else {
+          physics.vx += (-88 * physics.x - 18 * physics.vx) * delta;
+          physics.vy += (-88 * physics.y - 18 * physics.vy) * delta;
+          physics.angularVelocity += (-95 * physics.rotation - 19 * physics.angularVelocity) * delta;
+          physics.x += physics.vx * delta;
+          physics.y += physics.vy * delta;
+          physics.rotation += physics.angularVelocity * delta;
+          physics.squash *= Math.exp(-12 * delta);
+          if (
+            Math.abs(physics.x) < 0.7 &&
+            Math.abs(physics.y) < 0.7 &&
+            Math.hypot(physics.vx, physics.vy) < 2.2 &&
+            Math.abs(physics.rotation) < 0.025 &&
+            Math.abs(physics.angularVelocity) < 0.08
+          ) {
+            physics.x = 0;
+            physics.y = 0;
+            physics.vx = 0;
+            physics.vy = 0;
+            physics.rotation = 0;
+            physics.angularVelocity = 0;
+            physics.squash = 0;
+            physics.phase = "idle";
+            physics.lastFrame = null;
+            physics.home = null;
+            const trigger = triggerRef.current;
+            if (trigger) {
+              trigger.style.removeProperty("transform");
+              trigger.style.removeProperty("will-change");
+            }
+            setIsPhysicsActive(false);
+            setOrigin(null);
+            activeDialogueRef.current = null;
+          }
+        }
+        applyPhysicsTransform();
+      }
+
+      if (physics.phase === "flight" || physics.phase === "return") {
+        animationFrameRef.current = requestAnimationFrame(frame);
+      }
+    };
+
+    animationFrameRef.current = requestAnimationFrame(frame);
+  }
+  useEffect(() => {
+    startPhysicsLoopRef.current = startPhysicsLoop;
+  });
 
   useEffect(() => {
     if (!isOpen) return;
@@ -155,19 +397,6 @@ export function CampuslyBuddy({ pathname }: { pathname: string }) {
       document.removeEventListener("keydown", dismissOnEscape);
     };
   }, [isOpen]);
-
-  function getReactionPosition(left: number, top: number, width: number, height: number) {
-    const bubbleWidth = Math.min(240, window.innerWidth - 24);
-    const bubbleHeight = 42;
-    const preferredTop = top - 52;
-    return {
-      left: Math.max(12, Math.min(left + width / 2 - bubbleWidth / 2, window.innerWidth - bubbleWidth - 12)),
-      top: Math.max(
-        12,
-        Math.min(preferredTop >= 12 ? preferredTop : top + height + 8, window.innerHeight - bubbleHeight - 12),
-      ),
-    };
-  }
 
   function getClickThroughTarget(x: number, y: number) {
     const trigger = triggerRef.current;
@@ -206,30 +435,45 @@ export function CampuslyBuddy({ pathname }: { pathname: string }) {
 
   function handlePointerDown(event: ReactPointerEvent<HTMLButtonElement>) {
     if (!event.isPrimary || event.button !== 0) return;
-    const bounds = event.currentTarget.getBoundingClientRect();
+    const physics = physicsRef.current;
+    const previousPhase = physics.phase;
+    if (previousPhase === "flight" || previousPhase === "return") {
+      if (animationFrameRef.current !== null) cancelAnimationFrame(animationFrameRef.current);
+      animationFrameRef.current = null;
+      physics.phase = "held";
+      physics.lastFrame = null;
+    }
+    const now = performance.now();
     gestureRef.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
-      bounds: {
-        left: bounds.left,
-        top: bounds.top,
-        right: bounds.right,
-        bottom: bounds.bottom,
-        width: bounds.width,
-        height: bounds.height,
-      },
-      clickTarget: isOpen ? null : getClickThroughTarget(event.clientX, event.clientY),
+      startOffsetX: physics.x,
+      startOffsetY: physics.y,
+      lastX: event.clientX,
+      lastY: event.clientY,
+      lastTime: now,
+      velocityX: 0,
+      velocityY: 0,
+      previousPhase,
+      clickTarget: isOpen || previousPhase !== "idle" ? null : getClickThroughTarget(event.clientX, event.clientY),
       moved: false,
     };
-    if (returnTimerRef.current) clearTimeout(returnTimerRef.current);
-    setIsReturning(false);
     event.currentTarget.setPointerCapture(event.pointerId);
   }
 
   function handlePointerMove(event: ReactPointerEvent<HTMLButtonElement>) {
     const gesture = gestureRef.current;
     if (!gesture || gesture.pointerId !== event.pointerId) return;
+    const sampleTime = performance.now();
+    const sampleDelta = (sampleTime - gesture.lastTime) / 1000;
+    if (sampleDelta > 0 && sampleDelta < 0.2) {
+      gesture.velocityX = (event.clientX - gesture.lastX) / sampleDelta;
+      gesture.velocityY = (event.clientY - gesture.lastY) / sampleDelta;
+    }
+    gesture.lastX = event.clientX;
+    gesture.lastY = event.clientY;
+    gesture.lastTime = sampleTime;
     const rawX = event.clientX - gesture.startX;
     const rawY = event.clientY - gesture.startY;
     if (!gesture.moved && Math.hypot(rawX, rawY) < 6) return;
@@ -238,33 +482,36 @@ export function CampuslyBuddy({ pathname }: { pathname: string }) {
       gesture.moved = true;
       const nextDialogue = buddyRideDialogues[dialogueIndexRef.current % buddyRideDialogues.length];
       dialogueIndexRef.current += 1;
-      setOrigin({
-        left: gesture.bounds.left,
-        top: gesture.bounds.top,
-        width: gesture.bounds.width,
-        height: gesture.bounds.height,
-      });
+      activeDialogueRef.current = nextDialogue;
+      const bounds = containerRef.current?.getBoundingClientRect() ?? event.currentTarget.getBoundingClientRect();
+      if (!physicsRef.current.home) {
+        physicsRef.current.home = {
+          left: bounds.left - physicsRef.current.x,
+          top: bounds.top - physicsRef.current.y,
+          width: bounds.width,
+          height: bounds.height,
+        };
+        setOrigin(physicsRef.current.home);
+      }
+      if (physicsRef.current.phase === "held") physicsRef.current.phase = "dragging";
+      setIsPhysicsActive(true);
       setIsOpen(false);
       setIsDragging(true);
-      setDialogue(nextDialogue);
-      setReactionPhase("pickup");
+      showReaction(nextDialogue.pickup, 1800);
     }
 
-    const x = Math.max(
-      8 - gesture.bounds.left,
-      Math.min(rawX, window.innerWidth - 8 - gesture.bounds.right),
-    );
-    const y = Math.max(
-      8 - gesture.bounds.top,
-      Math.min(rawY, window.innerHeight - 8 - gesture.bounds.bottom),
-    );
-    setDragOffset({ x, y });
-    setReactionPosition(getReactionPosition(
-      gesture.bounds.left + x,
-      gesture.bounds.top + y,
-      gesture.bounds.width,
-      gesture.bounds.height,
-    ));
+    const physics = physicsRef.current;
+    const home = physics.home;
+    if (!home) return;
+    const maxX = Math.max(8, window.innerWidth - 8 - home.width - home.left);
+    const minX = Math.min(8 - home.left, maxX);
+    const maxY = Math.max(8, window.innerHeight - 8 - home.height - home.top);
+    const minY = Math.min(8 - home.top, maxY);
+    const distanceScale = prefersReducedMotion ? 0.55 : 1;
+    physics.x = Math.max(minX, Math.min(gesture.startOffsetX + rawX * distanceScale, maxX));
+    physics.y = Math.max(minY, Math.min(gesture.startOffsetY + rawY * distanceScale, maxY));
+    physics.rotation = Math.max(-0.45, Math.min(physics.vx * 0.0015, 0.45));
+    applyPhysicsTransform();
   }
 
   function finishPointerGesture(event: ReactPointerEvent<HTMLButtonElement>) {
@@ -272,6 +519,10 @@ export function CampuslyBuddy({ pathname }: { pathname: string }) {
     if (!gesture || gesture.pointerId !== event.pointerId) return;
     gestureRef.current = null;
     if (!gesture.moved) {
+      if (gesture.previousPhase === "flight" || gesture.previousPhase === "return") {
+        physicsRef.current.phase = gesture.previousPhase;
+        startPhysicsLoop();
+      }
       if (event.type === "pointerup" && gesture.clickTarget?.isConnected) {
         suppressNextTriggerClick();
         gesture.clickTarget.click();
@@ -284,21 +535,77 @@ export function CampuslyBuddy({ pathname }: { pathname: string }) {
       const dropTarget = getClickThroughTarget(event.clientX, event.clientY);
       if (dropTarget?.isConnected) dropTarget.click();
     }
+    const releaseTime = performance.now();
+    const sampleDelta = (releaseTime - gesture.lastTime) / 1000;
+    if (
+      Math.hypot(event.clientX - gesture.lastX, event.clientY - gesture.lastY) > 0.5 &&
+      sampleDelta > 0 &&
+      sampleDelta < 0.2
+    ) {
+      gesture.velocityX = (event.clientX - gesture.lastX) / sampleDelta;
+      gesture.velocityY = (event.clientY - gesture.lastY) / sampleDelta;
+    }
+    const sampleAge = Math.max(0, releaseTime - gesture.lastTime);
+    const freshness = Math.exp(-sampleAge / 70);
+    const throwScale = prefersReducedMotion ? 0.32 : 1;
+    const physics = physicsRef.current;
+    physics.vx = Math.max(-1900, Math.min(gesture.velocityX * freshness * throwScale, 1900));
+    physics.vy = Math.max(-1900, Math.min(gesture.velocityY * freshness * throwScale, 1900));
+    physics.rotation = Math.max(-0.45, Math.min(physics.vx * 0.0015, 0.45));
+    const speed = Math.hypot(physics.vx, physics.vy);
+    physics.angularVelocity = Math.max(-9, Math.min((physics.vx * 0.005) + (physics.vy * 0.002), 9));
+    physics.phase = "flight";
+    physics.lastFrame = null;
     setIsDragging(false);
-    setIsReturning(true);
-    setReactionPhase("return");
-    returnTimerRef.current = setTimeout(() => {
-      setIsReturning(false);
-      setDragOffset({ x: 0, y: 0 });
-      setDialogue(null);
-      setReactionPhase(null);
-      setReactionPosition(null);
-      setOrigin(null);
-      returnTimerRef.current = null;
-    }, 680);
+    physics.squash = Math.min(0.18, speed / 5000);
+    if (speed > (prefersReducedMotion ? 280 : 340)) {
+      showReaction(speed > (prefersReducedMotion ? 440 : 420) ? "AAAAAAAHHHHH!" : "WHEEE!");
+    } else if (activeDialogueRef.current) {
+      showReaction(activeDialogueRef.current.return, 1500);
+    }
+    applyPhysicsTransform();
+    startPhysicsLoop();
   }
 
-  const containerStyle: CSSProperties | undefined = (isDragging || isReturning) && origin
+  function handleResize() {
+    const physics = physicsRef.current;
+    const container = containerRef.current;
+    const trigger = triggerRef.current;
+    if (!physics.home || !container || !trigger) return;
+    const containerStyles = container.style.cssText;
+    const triggerTransform = trigger.style.transform;
+    container.style.cssText = "";
+    trigger.style.transform = "none";
+    const bounds = trigger.getBoundingClientRect();
+    container.style.cssText = containerStyles;
+    trigger.style.transform = triggerTransform;
+    if (bounds.width === 0 || bounds.height === 0) return;
+    physics.home = { left: bounds.left, top: bounds.top, width: bounds.width, height: bounds.height };
+    setOrigin(physics.home);
+    const maxX = Math.max(8, window.innerWidth - 8 - bounds.width - bounds.left);
+    const minX = Math.min(8 - bounds.left, maxX);
+    const maxY = Math.max(8, window.innerHeight - 8 - bounds.height - bounds.top);
+    const minY = Math.min(8 - bounds.top, maxY);
+    physics.x = Math.max(minX, Math.min(physics.x, maxX));
+    physics.y = Math.max(minY, Math.min(physics.y, maxY));
+    applyPhysicsTransform();
+  }
+
+  useEffect(() => {
+    resizeHandlerRef.current = handleResize;
+  });
+
+  useEffect(() => {
+    const resize = () => resizeHandlerRef.current();
+    window.addEventListener("resize", resize);
+    window.addEventListener("orientationchange", resize);
+    return () => {
+      window.removeEventListener("resize", resize);
+      window.removeEventListener("orientationchange", resize);
+    };
+  }, []);
+
+  const containerStyle: CSSProperties | undefined = isPhysicsActive && origin
     ? {
         position: "fixed",
         left: origin.left,
@@ -310,28 +617,21 @@ export function CampuslyBuddy({ pathname }: { pathname: string }) {
         zIndex: 10000,
       }
     : undefined;
-  const triggerStyle: CSSProperties & { "--pip-return-x"?: string; "--pip-return-y"?: string } = {};
-  if (isDragging) {
-    triggerStyle.transform = `translate3d(${dragOffset.x}px, ${dragOffset.y}px, 0) scale(1.12) rotate(-8deg)`;
-  } else if (isReturning) {
-    triggerStyle["--pip-return-x"] = `${dragOffset.x}px`;
-    triggerStyle["--pip-return-y"] = `${dragOffset.y}px`;
-  }
 
   return (
     <div
-      className={`campusly-buddy${isOpen ? " campusly-buddy-open" : ""}${isDragging ? " campusly-buddy-dragging" : ""}`}
+      className={`campusly-buddy${isOpen ? " campusly-buddy-open" : ""}${isPhysicsActive ? " campusly-buddy-moving" : ""}${isDragging ? " campusly-buddy-dragging" : ""}`}
       ref={containerRef}
       style={containerStyle}
     >
-      {dialogue && reactionPhase && reactionPosition && (
+      {reaction && (
         <div
-          className={`campusly-buddy-reaction${isReturning ? " campusly-buddy-reaction-returning" : ""}`}
+          className="campusly-buddy-reaction"
           role="status"
           aria-live="polite"
-          style={{ left: reactionPosition.left, top: reactionPosition.top }}
+          ref={reactionRef}
         >
-          {dialogue[reactionPhase]}
+          {reaction}
         </div>
       )}
       <section
@@ -379,8 +679,7 @@ export function CampuslyBuddy({ pathname }: { pathname: string }) {
           }
           setIsOpen((open) => !open);
         }}
-        className={`campusly-buddy-trigger${isReturning ? " campusly-buddy-returning" : ""}`}
-        style={triggerStyle}
+        className="campusly-buddy-trigger"
       >
         <svg viewBox="0 0 72 72" aria-hidden="true">
           <defs>
