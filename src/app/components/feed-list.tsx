@@ -1,10 +1,25 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, use, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
-import type { FeedMode, FeedPost } from "@/lib/social/data";
+import type { FeedMediaLoad, FeedMode, FeedPost, FeedReactionSummaryLoad } from "@/lib/social/data";
 import { loadMoreFeed } from "../social-actions";
+import { recordRouteContentStage } from "./performance-metrics";
 import { PostCard } from "./post-card";
+
+type PendingPostPreview = {
+  temporaryId: string;
+  persistedId?: string;
+  authorId: string;
+  content: string;
+  postType: string;
+  mediaUrls: string[];
+  linkUrl: string;
+  pollOptions: string[];
+  audience: "public" | "followers";
+  status: "publishing" | "published";
+};
 
 const emptyCopy: Record<Exclude<FeedMode, "profile">, { title: string; text: string; link: string }> = {
   for_you: {
@@ -35,12 +50,51 @@ function SkeletonPost() {
   );
 }
 
+function FeedReactionSummaryStatus({
+  promise,
+  onUnavailable,
+}: {
+  promise: Promise<FeedReactionSummaryLoad>;
+  onUnavailable: (error?: string) => void;
+}) {
+  const result = use(promise);
+  useEffect(() => {
+    if (!result.available || result.error) onUnavailable(result.error);
+  }, [onUnavailable, result]);
+  return null;
+}
+
+function FeedMediaHydrator({
+  promise,
+  onLoaded,
+}: {
+  promise: Promise<FeedMediaLoad>;
+  onLoaded: (result: FeedMediaLoad) => void;
+}) {
+  const result = use(promise);
+  useEffect(() => onLoaded(result), [onLoaded, result]);
+  return null;
+}
+
+export function FeedLoadingFallback() {
+  return (
+    <div aria-busy="true">
+      <p className="visually-hidden" role="status">Loading posts</p>
+      <SkeletonPost />
+      <SkeletonPost />
+    </div>
+  );
+}
+
 export interface FeedListProps {
   readonly initialPosts: FeedPost[];
   readonly initialOffset: number | null;
   readonly mode: FeedMode;
   readonly currentUserId: string;
   readonly authorId?: string;
+  readonly includeOwnPendingPost?: boolean;
+  readonly reactionSummaryPromise?: Promise<FeedReactionSummaryLoad>;
+  readonly mediaPromise?: Promise<FeedMediaLoad>;
 }
 
 export function FeedList({
@@ -49,13 +103,25 @@ export function FeedList({
   mode,
   currentUserId,
   authorId,
+  includeOwnPendingPost = false,
+  reactionSummaryPromise,
+  mediaPromise,
 }: FeedListProps) {
   const [additionalPosts, setAdditionalPosts] = useState<FeedPost[]>([]);
   const [deletedPostIds, setDeletedPostIds] = useState<Set<string>>(new Set());
   const [nextOffset, setNextOffset] = useState(initialOffset);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [reactionSummaryError, setReactionSummaryError] = useState("");
+  const [reactionSummaryUnavailable, setReactionSummaryUnavailable] = useState(false);
+  const [mediaUrls, setMediaUrls] = useState<Record<string, string>>({});
+  const [mediaError, setMediaError] = useState("");
+  const [pendingPostPreviews, setPendingPostPreviews] = useState<PendingPostPreview[]>([]);
   const sentinelRef = useRef<HTMLDivElement>(null);
+  const pendingPreviewTimersRef = useRef(new Set<number>());
+  const measurementRoute = mode === "profile"
+    ? "profile"
+    : mode === "for_you" ? "home" : mode;
 
   const posts = useMemo(() => {
     const seen = new Set<string>();
@@ -63,8 +129,99 @@ export function FeedList({
       if (deletedPostIds.has(post.id) || seen.has(post.id)) return false;
       seen.add(post.id);
       return true;
+    }).map((post) => {
+      let changed = false;
+      const media = post.media.map((item) => {
+        const signedUrl = mediaUrls[item.storage_path];
+        if (!signedUrl || signedUrl === item.signed_url) return item;
+        changed = true;
+        return { ...item, signed_url: signedUrl };
+      });
+      return changed ? { ...post, media } : post;
     });
-  }, [additionalPosts, deletedPostIds, initialPosts]);
+  }, [additionalPosts, deletedPostIds, initialPosts, mediaUrls]);
+  const firstPostWithMediaId = posts.find((post) => post.media.length > 0)?.id;
+  const persistedPostIds = useMemo(() => new Set(initialPosts.map((post) => post.id)), [initialPosts]);
+  const visiblePendingPostPreviews = pendingPostPreviews.filter(
+    (item) => !item.persistedId || !persistedPostIds.has(item.persistedId),
+  );
+  const initialPostIds = useMemo(() => new Set(initialPosts.map((post) => post.id)), [initialPosts]);
+  const handleReactionSummaryStatus = useCallback((summaryError?: string) => {
+    if (summaryError) setReactionSummaryError(summaryError);
+    else setReactionSummaryUnavailable(true);
+  }, []);
+  const handleMediaStatus = useCallback((result: FeedMediaLoad) => {
+    recordRouteContentStage(
+      measurementRoute,
+      "primary-complete",
+      "feed-media",
+      result.error ? "failure" : "success",
+    );
+    if (result.error) {
+      setMediaError(result.error);
+      return;
+    }
+    setMediaUrls(result.urls);
+    setMediaError("");
+  }, [measurementRoute]);
+
+  useEffect(() => {
+    recordRouteContentStage(measurementRoute, "first-content", "feed");
+    recordRouteContentStage(
+      measurementRoute,
+      "primary-complete",
+      mode === "profile" ? "profile-posts" : "feed-rows",
+    );
+  }, [measurementRoute, mode, posts.length]);
+
+  useEffect(() => {
+    const showPreview = (event: Event) => {
+      if (!(event instanceof CustomEvent)) return;
+      const preview = event.detail as PendingPostPreview;
+      const isVisibleFeed = mode === "for_you"
+        || (mode === "campus" && includeOwnPendingPost)
+        || (mode === "profile" && authorId === currentUserId && preview.authorId === currentUserId);
+      if (!isVisibleFeed || preview.authorId !== currentUserId) return;
+      setPendingPostPreviews((current) => [
+        preview,
+        ...current.filter((item) => item.temporaryId !== preview.temporaryId),
+      ]);
+    };
+    const confirmPreview = (event: Event) => {
+      if (!(event instanceof CustomEvent)) return;
+      const detail = event.detail as { temporaryId?: string; persistedId?: string };
+      if (!detail.temporaryId || !detail.persistedId) return;
+      setPendingPostPreviews((current) => current.map((item) => (
+        item.temporaryId === detail.temporaryId
+          ? { ...item, persistedId: detail.persistedId, status: "published" }
+          : item
+      )));
+      const timer = window.setTimeout(() => {
+        pendingPreviewTimersRef.current.delete(timer);
+        setPendingPostPreviews((current) => current.filter((item) => item.temporaryId !== detail.temporaryId));
+      }, 12_000);
+      pendingPreviewTimersRef.current.add(timer);
+    };
+    const rejectPreview = (event: Event) => {
+      if (!(event instanceof CustomEvent)) return;
+      const detail = event.detail as { temporaryId?: string };
+      if (!detail.temporaryId) return;
+      setPendingPostPreviews((current) => current.filter((item) => item.temporaryId !== detail.temporaryId));
+    };
+    window.addEventListener("campusly:post-pending", showPreview);
+    window.addEventListener("campusly:post-confirmed", confirmPreview);
+    window.addEventListener("campusly:post-failed", rejectPreview);
+    return () => {
+      window.removeEventListener("campusly:post-pending", showPreview);
+      window.removeEventListener("campusly:post-confirmed", confirmPreview);
+      window.removeEventListener("campusly:post-failed", rejectPreview);
+    };
+  }, [authorId, currentUserId, includeOwnPendingPost, mode]);
+
+  useEffect(() => () => {
+    for (const timer of pendingPreviewTimersRef.current) window.clearTimeout(timer);
+    pendingPreviewTimersRef.current.clear();
+  }, []);
 
   const loadNextPage = useCallback(async () => {
     if (loading || nextOffset === null) return;
@@ -102,7 +259,7 @@ export function FeedList({
     setDeletedPostIds((current) => new Set(current).add(postId));
   }
 
-  if (posts.length === 0 && !loading && !error) {
+  if (posts.length === 0 && visiblePendingPostPreviews.length === 0 && !loading && !error) {
     if (mode === "profile") {
       return <p className="profile-empty">Nothing has been shared here yet.</p>;
     }
@@ -119,18 +276,54 @@ export function FeedList({
 
   return (
     <div className="feed-list">
-      {posts.some((post) => !post.reaction_summary_available) && (
+      {reactionSummaryPromise && (
+        <Suspense fallback={null}>
+          <FeedReactionSummaryStatus promise={reactionSummaryPromise} onUnavailable={handleReactionSummaryStatus} />
+        </Suspense>
+      )}
+      {mediaPromise && (
+        <Suspense fallback={null}>
+          <FeedMediaHydrator promise={mediaPromise} onLoaded={handleMediaStatus} />
+        </Suspense>
+      )}
+      {(reactionSummaryUnavailable || posts.some((post) => !post.reaction_summary_available)) && (
         <p className="feed-migration-note" role="status">
           The latest reaction options and breakdowns will appear after the social database migration is applied.
         </p>
       )}
-      {posts.map((post, index) => (
+      {reactionSummaryError && (
+        <p className="feed-migration-note" role="status">Reaction details could not be loaded. Open a reaction count to retry.</p>
+      )}
+      {mediaError && <p className="feed-migration-note" role="status">{mediaError}</p>}
+      {visiblePendingPostPreviews.map((preview) => (
+        <article className="feed-post feed-post-pending" key={preview.temporaryId} aria-busy={preview.status === "publishing"}>
+          <header className="post-byline">
+            <span className="post-author"><strong>You</strong><small>{preview.status === "publishing" ? "Publishing…" : "Published · syncing feed"}</small></span>
+          </header>
+          {preview.content && <p className="post-content">{preview.content}</p>}
+          {preview.linkUrl && <p className="post-content">{preview.linkUrl}</p>}
+          {preview.mediaUrls.length > 0 && (
+            <div className={`post-media-grid${preview.mediaUrls.length === 1 ? " post-media-single" : ""}`}>
+              {preview.mediaUrls.map((url, index) => (
+                <Image key={url} src={url} alt={`Your selected post image ${index + 1}`} width={1000} height={750} unoptimized />
+              ))}
+            </div>
+          )}
+          {preview.pollOptions.length > 0 && (
+            <div className="post-poll" aria-label="Poll draft">
+              {preview.pollOptions.map((option, index) => <span className="poll-option-copy" key={`${index}-${option}`}>{option}</span>)}
+            </div>
+          )}
+        </article>
+      ))}
+      {posts.map((post) => (
         <PostCard
           key={post.id}
           initialPost={post}
           currentUserId={currentUserId}
           onDeleted={removePost}
-          prioritizeMedia={index === 0}
+          prioritizeMedia={post.id === firstPostWithMediaId}
+          reactionSummaryPromise={initialPostIds.has(post.id) ? reactionSummaryPromise : undefined}
         />
       ))}
       {error && (

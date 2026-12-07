@@ -2,7 +2,9 @@ import Link from "next/link";
 import { ArrowUpRight, Plus, Search, UsersRound } from "lucide-react";
 import { AppShell } from "@/app/components/app-shell";
 import { ActionSubmitButton } from "@/app/components/action-submit-button";
+import { OptimisticActionButton } from "@/app/components/optimistic-action-button";
 import { MigrationNotice } from "@/app/components/migration-notice";
+import { RouteContentMarker } from "@/app/components/route-content-marker";
 import { submitCreateCommunity, joinCommunity } from "@/app/ecosystem-actions";
 import { getAuthenticatedAppContext } from "@/lib/supabase/authenticated-app-context";
 import { isMigrationMissing } from "@/lib/supabase/migration-status";
@@ -57,6 +59,8 @@ export default async function CommunitiesPage({ searchParams }: CommunitiesPageP
 
   return (
     <AppShell profile={profile} active="communities" context={context}>
+      <RouteContentMarker route="communities" feature="community-list" />
+      <RouteContentMarker route="communities" feature="community-list" stage="primary-complete" />
       <header className="ecosystem-header community-hub-header">
         <p className="eyebrow"><span className="eyebrow-mark" /> STUDENT CIRCLES</p>
         <h1>Communities</h1>
@@ -106,16 +110,18 @@ export default async function CommunitiesPage({ searchParams }: CommunitiesPageP
                   ) : membership?.status === "pending" ? (
                     <span className="status-label">Request pending</span>
                   ) : (
-                    <form action={joinCommunity}>
-                      <input type="hidden" name="communityId" value={community.id} />
-                      <input type="hidden" name="status" value={community.visibility === "private" ? "pending" : "active"} />
-                      <ActionSubmitButton
-                        className="button button-signal"
-                        pendingLabel={community.visibility === "private" ? "Requesting…" : "Joining…"}
-                      >
-                        {community.visibility === "private" ? "Request" : "Join"}
-                      </ActionSubmitButton>
-                    </form>
+                    <OptimisticActionButton
+                      action={joinCommunity}
+                      fields={{
+                        communityId: community.id,
+                        status: community.visibility === "private" ? "pending" : "active",
+                      }}
+                      className="button button-signal"
+                      label={community.visibility === "private" ? "Request" : "Join"}
+                      pendingLabel={community.visibility === "private" ? "Requesting…" : "Joining…"}
+                      completedLabel={community.visibility === "private" ? "Request sent" : "Joined"}
+                      completedHref={community.visibility === "public" ? `/communities/${community.slug}` : undefined}
+                    />
                   )}
                 </article>
               );

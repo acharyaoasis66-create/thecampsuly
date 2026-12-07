@@ -27,7 +27,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
   if (newerPosts.error) throw new Error(`Could not locate this post: ${newerPosts.error.message}`);
   if (sameTimeEarlierPosts.error) throw new Error(`Could not locate this post: ${sameTimeEarlierPosts.error.message}`);
   const offset = (newerPosts.count ?? 0) + (sameTimeEarlierPosts.count ?? 0);
-  const { posts } = await getFeedPage("profile", offset, post.author_id);
+  const { posts, reactionSummaryPromise } = await getFeedPage("profile", offset, post.author_id, 1, "post");
   const feedPost = posts.find((item) => item.id === post.id);
   if (!feedPost) notFound();
 
@@ -40,6 +40,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
         initialPost={feedPost}
         currentUserId={user.id}
         socialMigrationPending={!feedPost.reaction_summary_available}
+        reactionSummaryPromise={reactionSummaryPromise}
       />
     </AppShell>
   );

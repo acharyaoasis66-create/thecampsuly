@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { ArrowLeft, Megaphone } from "lucide-react";
 import { AppShell } from "@/app/components/app-shell";
 import { MigrationNotice } from "@/app/components/migration-notice";
+import { OptimisticActionButton } from "@/app/components/optimistic-action-button";
 import {
   joinCommunity,
   leaveCommunity,
@@ -97,20 +98,29 @@ export default async function CommunityDetailPage({ params }: CommunityDetailPro
         {membership?.status === "active" && membership.role === "owner" ? (
           <span className="status-label">Community owner</span>
         ) : membership?.status === "active" ? (
-          <form action={leaveCommunity}>
-            <input type="hidden" name="communityId" value={community.id} />
-            <button className="button button-secondary" type="submit">Leave community</button>
-          </form>
+          <OptimisticActionButton
+            action={joinCommunity}
+            deactivateAction={leaveCommunity}
+            fields={{ communityId: community.id, status: community.visibility === "private" ? "pending" : "active" }}
+            initialActive
+            className="button button-secondary"
+            label={community.visibility === "private" ? "Request membership" : "Join community"}
+            pendingLabel="Joining…"
+            completedLabel="Member"
+            deactivateLabel="Leave community"
+            deactivatePendingLabel="Leaving…"
+          />
         ) : membership?.status === "pending" ? (
           <span className="status-label">Membership request pending</span>
         ) : (
-          <form action={joinCommunity}>
-            <input type="hidden" name="communityId" value={community.id} />
-            <input type="hidden" name="status" value={community.visibility === "private" ? "pending" : "active"} />
-            <button className="button button-signal" type="submit">
-              {community.visibility === "private" ? "Request membership" : "Join community"}
-            </button>
-          </form>
+          <OptimisticActionButton
+            action={joinCommunity}
+            fields={{ communityId: community.id, status: community.visibility === "private" ? "pending" : "active" }}
+            className="button button-signal"
+            label={community.visibility === "private" ? "Request membership" : "Join community"}
+            pendingLabel={community.visibility === "private" ? "Requesting…" : "Joining…"}
+            completedLabel={community.visibility === "private" ? "Request pending" : "Joined"}
+          />
         )}
       </header>
 

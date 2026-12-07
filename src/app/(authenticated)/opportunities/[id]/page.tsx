@@ -3,7 +3,9 @@ import { redirect } from "next/navigation";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import { AppShell } from "@/app/components/app-shell";
 import { MigrationNotice } from "@/app/components/migration-notice";
-import { saveOpportunity, submitTrackOpportunity } from "@/app/ecosystem-actions";
+import { OptimisticActionButton } from "@/app/components/optimistic-action-button";
+import { OpportunityTrackingForm } from "@/app/components/opportunity-tracking-form";
+import { saveOpportunity } from "@/app/ecosystem-actions";
 import { getAuthenticatedAppContext } from "@/lib/supabase/authenticated-app-context";
 import { isMigrationMissing } from "@/lib/supabase/migration-status";
 
@@ -70,25 +72,20 @@ export default async function OpportunityDetailPage({ params }: OpportunityDetai
               Apply externally <ArrowUpRight size={15} />
             </a>
           )}
-          <form action={saveOpportunity}>
-            <input type="hidden" name="opportunityId" value={opportunity.id} />
-            <button className="button button-secondary" type="submit">{saved ? "Saved" : "Save opportunity"}</button>
-          </form>
+          <OptimisticActionButton
+            action={saveOpportunity}
+            fields={{ opportunityId: opportunity.id }}
+            initialActive={Boolean(saved)}
+            className="button button-secondary"
+            label="Save opportunity"
+            pendingLabel="Saving…"
+            completedLabel="Saved"
+          />
         </div>
-        <form className="tracking-form" action={submitTrackOpportunity}>
-          <input type="hidden" name="opportunityId" value={opportunity.id} />
-          <label>Application status
-            <select name="status" defaultValue={tracking?.status ?? "interested"}>
-              <option value="interested">Interested</option>
-              <option value="applied">Applied</option>
-              <option value="in_progress">In progress</option>
-              <option value="offered">Offered</option>
-              <option value="rejected">Rejected</option>
-              <option value="withdrawn">Withdrawn</option>
-            </select>
-          </label>
-          <button className="button button-dark" type="submit">Update status</button>
-        </form>
+        <OpportunityTrackingForm
+          opportunityId={opportunity.id}
+          initialStatus={tracking?.status ?? "interested"}
+        />
       </article>
     </AppShell>
   );

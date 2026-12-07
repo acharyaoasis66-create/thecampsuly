@@ -1,5 +1,6 @@
 import type { Json } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
+import { measureServerOperation } from "@/lib/performance/server";
 
 export type FeedMode = "for_you" | "following" | "campus" | "profile";
 export type PostReactionType =
@@ -55,6 +56,19 @@ export type FeedPost = Omit<
 export type FeedPage = {
   posts: FeedPost[];
   nextOffset: number | null;
+  reactionSummaryPromise?: Promise<FeedReactionSummaryLoad>;
+  mediaPromise?: Promise<FeedMediaLoad>;
+};
+
+export type FeedMediaLoad = {
+  urls: Record<string, string>;
+  error?: string;
+};
+
+export type FeedReactionSummaryLoad = {
+  available: boolean;
+  error?: string;
+  summariesByPost: Record<string, FeedReactionSummary[]>;
 };
 
 const feedPageSize = 20;
@@ -69,7 +83,7 @@ const reactionTypes: readonly PostReactionType[] = [
   "support",
 ];
 
-function isPostReactionType(value: string): value is PostReactionType {
+export function isPostReactionType(value: string): value is PostReactionType {
   return reactionTypes.some((type) => type === value);
 }
 
@@ -115,14 +129,26 @@ function readPoll(value: Json): FeedPoll | null {
   };
 }
 
-async function loadFeedRows(mode: FeedMode, offset: number, authorId?: string, pageSize = feedPageSize) {
+async function loadFeedRows(
+  mode: FeedMode,
+  offset: number,
+  authorId: string | undefined,
+  pageSize: number,
+  route: string,
+) {
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("get_feed_posts", {
-    p_mode: mode,
-    p_offset: offset,
-    p_limit: pageSize,
-    ...(authorId ? { p_author_id: authorId } : {}),
-  });
+  const { data, error } = await measureServerOperation(
+    route,
+    "feed.query",
+    "sequential",
+    () => supabase.rpc("get_feed_posts", {
+      p_mode: mode,
+      p_offset: offset,
+      p_limit: pageSize,
+      ...(authorId ? { p_author_id: authorId } : {}),
+    }),
+    (result) => Boolean(result.error),
+  );
   if (error) throw new Error(`Could not load posts: ${error.message}`);
   return data;
 }
@@ -132,8 +158,11 @@ export async function getFeedPage(
   offset = 0,
   authorId?: string,
   pageSize = feedPageSize,
+  route = "feed",
+  includeReactionSummary = true,
+  deferMedia = false,
 ): Promise<FeedPage> {
-  const rows = await loadFeedRows(mode, offset, authorId, pageSize);
+  const rows = await loadFeedRows(mode, offset, authorId, pageSize, route);
   const mediaByPost = new Map<string, Omit<FeedMedia, "signed_url">[]>();
   const allPaths = new Set<string>();
 
@@ -144,61 +173,83 @@ export async function getFeedPage(
   }
 
   const supabase = await createClient();
-  const [summaryResult, signedResult] = await Promise.all([
-    rows.length > 0
-      ? supabase.rpc("get_post_reaction_summary", { p_post_ids: rows.map((row) => row.id) })
-      : Promise.resolve({ data: null, error: null }),
-    allPaths.size > 0
-      ? supabase.storage
-        .from("thebook-post-media")
-        .createSignedUrls([...allPaths], 900)
-      : Promise.resolve({ data: null, error: null }),
-  ]);
-  const reactionSummaryUnavailable = summaryResult.error?.code === "PGRST202";
-  if (summaryResult.error && !reactionSummaryUnavailable) {
-    throw new Error(`Could not load post reactions: ${summaryResult.error.message}`);
-  }
-  if (signedResult.error) {
-    throw new Error(`Could not open post media: ${signedResult.error.message}`);
-  }
-
-  const signedUrls = new Map<string, string>();
-  if (signedResult.data) {
-    for (const file of signedResult.data) {
-      const signedUrl = file.signedUrl ?? file.signedURL;
-      if (file.error || !file.path || !signedUrl) {
-        throw new Error(`Could not open post media${file.error ? `: ${file.error}` : "."}`);
+  const reactionSummaryPromise = includeReactionSummary && rows.length > 0
+    ? measureServerOperation(
+      route,
+      "feed.reaction_summary",
+      "parallel",
+      () => supabase.rpc("get_post_reaction_summary", { p_post_ids: rows.map((row) => row.id) }),
+      (result) => Boolean(result.error),
+    ).then(({ data, error }): FeedReactionSummaryLoad => {
+      if (error?.code === "PGRST202") {
+        return { available: false, summariesByPost: {} };
       }
-      signedUrls.set(file.path, signedUrl);
-    }
-  }
+      if (error) {
+        return { available: true, error: "Reaction details could not be loaded.", summariesByPost: {} };
+      }
+      const summariesByPost: Record<string, FeedReactionSummary[]> = {};
+      for (const summary of data ?? []) {
+        if (!isPostReactionType(summary.reaction_type)) continue;
+        const summaries = summariesByPost[summary.post_id] ?? [];
+        summaries.push({
+          reaction_type: summary.reaction_type,
+          reaction_count: summary.reaction_count,
+        });
+        summariesByPost[summary.post_id] = summaries;
+      }
+      return { available: true, summariesByPost };
+    }).catch((): FeedReactionSummaryLoad => ({
+      available: true,
+      error: "Reaction details could not be loaded.",
+      summariesByPost: {},
+    }))
+    : Promise.resolve({ available: true, summariesByPost: {} });
+  const mediaPromise: Promise<FeedMediaLoad> = allPaths.size > 0
+    ? measureServerOperation(
+      route,
+      "feed.signed_url_generation",
+      "sequential",
+      () => supabase.storage
+        .from("thebook-post-media")
+        .createSignedUrls([...allPaths], 900),
+      (result) => Boolean(result.error),
+    ).then(({ data, error }): FeedMediaLoad => {
+      if (error) throw new Error(`Could not open post media: ${error.message}`);
+      const urls: Record<string, string> = {};
+      for (const file of data ?? []) {
+        const signedUrl = file.signedUrl ?? file.signedURL;
+        if (file.error || !file.path || !signedUrl) {
+        throw new Error(`Could not open post media${file.error ? `: ${file.error}` : "."}`);
+        }
+        urls[file.path] = signedUrl;
+      }
+      return { urls };
+    })
+    : Promise.resolve({ urls: {} });
 
-  const summariesByPost = new Map<string, FeedReactionSummary[]>();
-  for (const summary of summaryResult.data ?? []) {
-    if (!isPostReactionType(summary.reaction_type)) continue;
-    const summaries = summariesByPost.get(summary.post_id) ?? [];
-    summaries.push({
-      reaction_type: summary.reaction_type,
-      reaction_count: summary.reaction_count,
-    });
-    summariesByPost.set(summary.post_id, summaries);
-  }
+  const resolvedMediaPromise = deferMedia
+    ? mediaPromise.catch((): FeedMediaLoad => ({ urls: {}, error: "Post images could not be loaded." }))
+    : mediaPromise;
+  const mediaLoad = deferMedia ? null : await resolvedMediaPromise;
+  if (mediaLoad?.error) throw new Error(mediaLoad.error);
 
   const posts = rows.map((row): FeedPost => ({
     ...row,
     author_avatar_url: row.author_avatar_url || null,
     link_url: row.link_url || null,
     media: (mediaByPost.get(row.id) ?? []).map((item) => {
-      const signedUrl = signedUrls.get(item.storage_path);
-      if (!signedUrl) throw new Error("A post image did not receive a signed URL.");
-      return { ...item, signed_url: signedUrl };
+      const signedUrl = mediaLoad?.urls[item.storage_path];
+      if (!deferMedia && !signedUrl) throw new Error("A post image did not receive a signed URL.");
+      return { ...item, signed_url: signedUrl ?? "" };
     }),
     poll: readPoll(row.poll),
-    reaction_summary: summariesByPost.get(row.id) ?? [],
-    reaction_summary_available: !reactionSummaryUnavailable,
+    reaction_summary: [],
+    reaction_summary_available: true,
   }));
   return {
     posts,
     nextOffset: rows.length === pageSize ? offset + rows.length : null,
+    reactionSummaryPromise,
+    ...(deferMedia ? { mediaPromise: resolvedMediaPromise } : {}),
   };
 }

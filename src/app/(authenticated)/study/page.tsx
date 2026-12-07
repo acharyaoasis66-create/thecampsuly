@@ -2,7 +2,9 @@ import Link from "next/link";
 import { ArrowUpRight, BookOpen, Search, UsersRound } from "lucide-react";
 import { AppShell } from "@/app/components/app-shell";
 import { ActionSubmitButton } from "@/app/components/action-submit-button";
+import { OptimisticActionButton } from "@/app/components/optimistic-action-button";
 import { MigrationNotice } from "@/app/components/migration-notice";
+import { RouteContentMarker } from "@/app/components/route-content-marker";
 import {
   submitAcademicQuestion,
   bookmarkStudyResource,
@@ -117,6 +119,8 @@ export default async function StudyPage({ searchParams }: StudyPageProps) {
 
   return (
     <AppShell profile={profile} active="study" context={context}>
+      <RouteContentMarker route="study" feature={`study-${view}`} />
+      <RouteContentMarker route="study" feature={`study-${view}`} stage="primary-complete" />
       <header className="ecosystem-header study-hub-header">
         <p className="eyebrow"><span className="eyebrow-mark" /> ACADEMIC COLLABORATION</p>
         <h1>Study</h1>
@@ -201,12 +205,15 @@ export default async function StudyPage({ searchParams }: StudyPageProps) {
                   </div>
                   <div className="ecosystem-actions">
                     {resource.external_url && <a className="icon-link" href={resource.external_url} target="_blank" rel="noreferrer" aria-label="Open resource"><ArrowUpRight size={16} /></a>}
-                    <form action={bookmarkStudyResource}>
-                      <input type="hidden" name="resourceId" value={resource.id} />
-                      <ActionSubmitButton className="button button-secondary" pendingLabel="Saving…">
-                        {bookmarkedIds.has(resource.id) ? "Saved" : "Save"}
-                      </ActionSubmitButton>
-                    </form>
+                    <OptimisticActionButton
+                      action={bookmarkStudyResource}
+                      fields={{ resourceId: resource.id }}
+                      initialActive={bookmarkedIds.has(resource.id)}
+                      className="button button-secondary"
+                      label="Save"
+                      pendingLabel="Saving…"
+                      completedLabel="Saved"
+                    />
                   </div>
                 </article>
               ))}
@@ -280,12 +287,14 @@ export default async function StudyPage({ searchParams }: StudyPageProps) {
                       </ActionSubmitButton>
                     </form>
                   ) : (
-                    <form action={joinStudyRoom}>
-                      <input type="hidden" name="roomId" value={room.id} />
-                      <ActionSubmitButton className="button button-signal" pendingLabel="Joining…">
-                        Join
-                      </ActionSubmitButton>
-                    </form>
+                    <OptimisticActionButton
+                      action={joinStudyRoom}
+                      fields={{ roomId: room.id }}
+                      className="button button-signal"
+                      label="Join"
+                      pendingLabel="Joining…"
+                      completedLabel="Joined"
+                    />
                   )}
                 </article>
               ))}

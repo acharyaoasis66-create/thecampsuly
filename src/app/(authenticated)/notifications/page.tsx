@@ -1,36 +1,44 @@
+import { Suspense } from "react";
 import { AppShell } from "@/app/components/app-shell";
 import { NotificationsList } from "@/app/components/notifications-list";
 import { getAuthenticatedAppContext } from "@/lib/supabase/authenticated-app-context";
+import { measureServerOperation } from "@/lib/performance/server";
+import type { Database } from "@/lib/supabase/database.types";
+
+type NotificationRow = Pick<
+  Database["public"]["Tables"]["notifications"]["Row"],
+  "id" | "actor_id" | "notification_type" | "post_id" | "comment_id" | "message_id" | "is_read" | "created_at"
+>;
+
+function loadNotifications(supabase: Awaited<ReturnType<typeof getAuthenticatedAppContext>>["supabase"]) {
+  return measureServerOperation(
+    "notifications",
+    "notifications.latest",
+    "sequential",
+    () => supabase
+      .from("notifications")
+      .select("id, actor_id, notification_type, post_id, comment_id, message_id, is_read, created_at")
+      .order("created_at", { ascending: false })
+      .limit(50),
+    (result) => Boolean(result.error),
+  ).then(({ data, error }) => {
+    if (error) throw new Error(`Could not load notifications: ${error.message}`);
+    return data;
+  });
+}
+
+async function NotificationEntries({
+  notificationsPromise,
+}: {
+  notificationsPromise: Promise<NotificationRow[]>;
+}) {
+  const notifications = await notificationsPromise;
+  return <NotificationsList initialNotifications={notifications} />;
+}
 
 export default async function NotificationsPage() {
   const { supabase, profile } = await getAuthenticatedAppContext();
-  const { data: notifications, error: notificationsError } = await supabase
-    .from("notifications")
-    .select("id, actor_id, recipient_id, notification_type, post_id, comment_id, message_id, is_read, created_at")
-    .order("created_at", { ascending: false })
-    .limit(50);
-  if (notificationsError) throw new Error(`Could not load notifications: ${notificationsError.message}`);
-
-  const actorIds = [...new Set(notifications.map((notification) => notification.actor_id))];
-  const messageIds = notifications
-    .map((notification) => notification.message_id)
-    .filter((messageId): messageId is string => messageId !== null);
-  const [actorsResult, messagesResult] = await Promise.all([
-    actorIds.length > 0
-      ? supabase.from("profiles").select("id, username, full_name, avatar_url").in("id", actorIds)
-      : Promise.resolve({ data: [], error: null }),
-    messageIds.length > 0
-      ? supabase.from("messages").select("id, conversation_id").in("id", messageIds)
-      : Promise.resolve({ data: [], error: null }),
-  ]);
-  if (actorsResult.error) throw new Error(`Could not load notification senders: ${actorsResult.error.message}`);
-  if (messagesResult.error) throw new Error(`Could not load linked conversations: ${messagesResult.error.message}`);
-
-  const actors = actorsResult.data;
-  const messages = messagesResult.data;
-  const conversationByMessageId = Object.fromEntries(
-    (messages ?? []).map((message) => [message.id, message.conversation_id]),
-  );
+  const notificationsPromise = loadNotifications(supabase);
 
   return (
     <AppShell profile={profile} active="notifications">
@@ -42,11 +50,9 @@ export default async function NotificationsPage() {
         </div>
         <span className="feed-edition">ACTIVITY<br />JUST FOR YOU</span>
       </header>
-      <NotificationsList
-        initialNotifications={notifications}
-        actors={actors}
-        conversationByMessageId={conversationByMessageId}
-      />
+      <Suspense fallback={<div className="notifications-list" aria-busy="true"><p className="visually-hidden" role="status">Loading notifications</p></div>}>
+        <NotificationEntries notificationsPromise={notificationsPromise} />
+      </Suspense>
     </AppShell>
   );
 }

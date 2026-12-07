@@ -6,6 +6,7 @@ import { ArrowUpRight, MessageCircle, Pin, UsersRound } from "lucide-react";
 import { createClient } from "@/lib/supabase/browser";
 import { pinConversation } from "@/app/ecosystem-actions";
 import { Avatar } from "@/app/components/avatar";
+import { measureClientOperation, recordRouteContentStage } from "./performance-metrics";
 
 type InboxMessage = {
   id: string;
@@ -46,22 +47,35 @@ export function MessagesInboxLive({
   const [conversations, setConversations] = useState(initialConversations);
   const [status, setStatus] = useState<"connecting" | "connected" | "reconnecting">("connecting");
   const [syncError, setSyncError] = useState("");
+  const [unreadLoaded, setUnreadLoaded] = useState(initialConversations.length === 0);
+
+  useEffect(() => {
+    recordRouteContentStage("messages-inbox", "first-content", "conversation-rows");
+    recordRouteContentStage("messages-inbox", "primary-complete", "conversation-rows");
+  }, [initialConversations.length]);
 
   const updatePreview = useCallback((message: InboxMessage, incrementUnread: boolean) => {
-    setConversations((current) => sortConversations(current.map((conversation) => {
-      if (conversation.id !== message.conversation_id) return conversation;
+    setConversations((current) => {
+      const index = current.findIndex((conversation) => conversation.id === message.conversation_id);
+      if (index === -1) return current;
+
+      const conversation = current[index];
       const lastMessage = conversation.lastMessage;
       const isNewer = !lastMessage || message.created_at > lastMessage.created_at
         || (message.created_at === lastMessage.created_at && message.id > lastMessage.id);
-      return {
+      const incrementsUnread = incrementUnread
+        && message.sender_id !== currentUserId
+        && (!conversation.lastReadAt || message.created_at > conversation.lastReadAt);
+      if (!isNewer && !incrementsUnread) return current;
+
+      const next = [...current];
+      next[index] = {
         ...conversation,
         lastMessage: isNewer ? message : lastMessage,
-        unreadCount: incrementUnread && message.sender_id !== currentUserId
-          && (!conversation.lastReadAt || message.created_at > conversation.lastReadAt)
-          ? conversation.unreadCount + 1
-          : conversation.unreadCount,
+        unreadCount: incrementsUnread ? conversation.unreadCount + 1 : conversation.unreadCount,
       };
-    })));
+      return sortConversations(next);
+    });
   }, [currentUserId]);
 
   useEffect(() => {
@@ -78,13 +92,23 @@ export function MessagesInboxLive({
       syncPromise = (async () => {
         try {
           const [messagesResult, unreadResult] = await Promise.all([
-            client.from("messages")
-              .select("id, conversation_id, sender_id, content, created_at")
-              .in("conversation_id", conversationIds)
-              .order("created_at", { ascending: false })
-              .order("id", { ascending: false })
-              .limit(200),
-            client.rpc("get_unread_message_counts"),
+            measureClientOperation(
+              "messages-inbox",
+              "sync_previews",
+              () => client.from("messages")
+                .select("id, conversation_id, sender_id, content, created_at")
+                .in("conversation_id", conversationIds)
+                .order("created_at", { ascending: false })
+                .order("id", { ascending: false })
+                .limit(200),
+              (result) => Boolean(result.error),
+            ),
+            measureClientOperation(
+              "messages-inbox",
+              "sync_unread_counts",
+              () => client.rpc("get_unread_message_counts"),
+              (result) => Boolean(result.error),
+            ),
           ]);
           if (!active) return;
           if (messagesResult.error) throw new Error(`Could not sync inbox previews: ${messagesResult.error.message}`);
@@ -104,6 +128,7 @@ export function MessagesInboxLive({
             lastMessage: latestByConversation.get(conversation.id) ?? conversation.lastMessage,
             unreadCount: unreadByConversation.get(conversation.id) ?? 0,
           }))));
+          setUnreadLoaded(true);
           setSyncError("");
         } catch (syncFailure: unknown) {
           if (active) {
@@ -166,7 +191,11 @@ export function MessagesInboxLive({
           {status === "connected" ? "Live inbox" : status === "connecting" ? "Getting things ready" : "Finding the signal"}
         </span>
         <span className="messages-unread-summary">
-          {unreadCount ? `${unreadCount} unread ${unreadCount === 1 ? "message" : "messages"}` : "All caught up"}
+          {!unreadLoaded
+            ? "Syncing unread counts"
+            : unreadCount
+              ? `${unreadCount} unread ${unreadCount === 1 ? "message" : "messages"}`
+              : "All caught up"}
         </span>
       </div>
       {syncError && <p className="form-message form-error" role="alert">{syncError}</p>}

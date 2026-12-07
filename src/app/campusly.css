@@ -852,6 +852,28 @@ button:active:not(:disabled) {
   border-color: color-mix(in srgb, var(--line) 45%, var(--muted));
 }
 
+.feed-post-pending {
+  border-style: dashed;
+}
+
+.post-action[aria-busy="true"] {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+.optimistic-action,
+.optimistic-action-error {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.optimistic-action-error {
+  color: var(--danger, #a63c35);
+  font-size: 11px;
+}
+
 .post-author strong {
   font-size: 13px;
   font-weight: 750;
@@ -876,6 +898,18 @@ button:active:not(:disabled) {
 .post-media-grid {
   gap: 4px;
   border-radius: 15px;
+}
+
+.post-media-pending {
+  width: 100%;
+  min-height: 160px;
+  aspect-ratio: 4 / 3;
+  max-height: 380px;
+  background: var(--illustration);
+}
+
+.post-media-grid:not(.post-media-single) .post-media-pending {
+  aspect-ratio: 1;
 }
 
 .post-link-preview,

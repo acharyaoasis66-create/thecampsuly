@@ -2,7 +2,9 @@ import Link from "next/link";
 import { ArrowUpRight, BriefcaseBusiness, Search } from "lucide-react";
 import { AppShell } from "@/app/components/app-shell";
 import { ActionSubmitButton } from "@/app/components/action-submit-button";
+import { OptimisticActionButton } from "@/app/components/optimistic-action-button";
 import { MigrationNotice } from "@/app/components/migration-notice";
+import { RouteContentMarker } from "@/app/components/route-content-marker";
 import { submitOpportunity, submitPublisherRequest, saveOpportunity } from "@/app/ecosystem-actions";
 import { getAuthenticatedAppContext } from "@/lib/supabase/authenticated-app-context";
 import { isMigrationMissing } from "@/lib/supabase/migration-status";
@@ -59,6 +61,8 @@ export default async function OpportunitiesPage({ searchParams }: OpportunitiesP
 
   return (
     <AppShell profile={profile} active="opportunities" context={context}>
+      <RouteContentMarker route="opportunities" feature="approved-listings" />
+      <RouteContentMarker route="opportunities" feature="approved-listings" stage="primary-complete" />
       <header className="ecosystem-header opportunities-hub-header">
         <p className="eyebrow"><span className="eyebrow-mark" /> STUDENT OPPORTUNITIES</p>
         <h1>Opportunity board</h1>
@@ -102,12 +106,15 @@ export default async function OpportunitiesPage({ searchParams }: OpportunitiesP
                   </small>
                 </div>
                 <div className="ecosystem-actions">
-                  <form action={saveOpportunity}>
-                    <input type="hidden" name="opportunityId" value={opportunity.id} />
-                    <ActionSubmitButton className="button button-secondary" pendingLabel="Saving…">
-                      {savedIds.has(opportunity.id) ? "Saved" : "Save"}
-                    </ActionSubmitButton>
-                  </form>
+                  <OptimisticActionButton
+                    action={saveOpportunity}
+                    fields={{ opportunityId: opportunity.id }}
+                    initialActive={savedIds.has(opportunity.id)}
+                    className="button button-secondary"
+                    label="Save"
+                    pendingLabel="Saving…"
+                    completedLabel="Saved"
+                  />
                   <Link className="icon-link" href={`/opportunities/${opportunity.id}`} aria-label={`Open ${opportunity.title}`}><ArrowUpRight size={16} /></Link>
                 </div>
               </article>

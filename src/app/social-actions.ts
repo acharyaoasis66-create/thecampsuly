@@ -1,13 +1,20 @@
 "use server";
 
 import { z } from "zod";
-import { getFeedPage, type FeedMode } from "@/lib/social/data";
+import { getFeedPage, isPostReactionType, type FeedMode, type FeedReactionSummary } from "@/lib/social/data";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
+import { measureServerOperation } from "@/lib/performance/server";
 
 export type SocialActionResult = {
   error?: string;
   success?: boolean;
   value?: string | null;
+};
+
+type SocialBooleanActionResult = {
+  error?: string;
+  success?: boolean;
+  value?: boolean;
 };
 
 export async function loadMoreFeed(
@@ -21,7 +28,7 @@ export async function loadMoreFeed(
   const session = await getAuthenticatedClient();
   if ("error" in session) return { error: session.error, posts: [], nextOffset: null };
   try {
-    return await getFeedPage(mode, offset, authorId);
+    return await getFeedPage(mode, offset, authorId, undefined, "feed.pagination", false);
   } catch (loadError) {
     return {
       error: loadError instanceof Error ? loadError.message : "Could not load more posts.",
@@ -71,7 +78,13 @@ function extractTopics(content: string): string[] {
 async function getAuthenticatedClient() {
   if (!isSupabaseConfigured()) return { error: "Social features need a configured Supabase project." } as const;
   const supabase = await createClient();
-  const { data: { user }, error } = await supabase.auth.getUser();
+  const { data: { user }, error } = await measureServerOperation(
+    "social-action",
+    "auth.verify_user",
+    "sequential",
+    () => supabase.auth.getUser(),
+    (result) => Boolean(result.error),
+  );
   if (error && error.name !== "AuthSessionMissingError") {
     return { error: `Could not verify your session: ${error.message}` } as const;
   }
@@ -85,11 +98,17 @@ export async function createPost(input: unknown): Promise<SocialActionResult> {
   const { supabase, user, error: authError } = await getAuthenticatedClient();
   if (authError) return { error: authError };
 
-  const { data: profile, error: profileError } = await supabase
-    .from("profiles")
-    .select("is_public")
-    .eq("id", user.id)
-    .maybeSingle();
+  const { data: profile, error: profileError } = await measureServerOperation(
+    "social-action",
+    "post.profile_visibility",
+    "sequential",
+    () => supabase
+      .from("profiles")
+      .select("is_public")
+      .eq("id", user.id)
+      .maybeSingle(),
+    (result) => Boolean(result.error),
+  );
   if (profileError) return { error: `Could not confirm your profile: ${profileError.message}` };
   if (!profile) return { error: "Complete your profile before publishing." };
   if (!profile.is_public && parsed.data.audience === "public") {
@@ -121,16 +140,22 @@ export async function createPost(input: unknown): Promise<SocialActionResult> {
     return { error: "Add some words or an image before publishing." };
   }
 
-  const { data, error } = await supabase.rpc("create_social_post", {
-    p_post_type: parsed.data.postType,
-    p_content: parsed.data.content,
-    p_audience: parsed.data.audience,
-    ...(parsed.data.linkUrl ? { p_link_url: parsed.data.linkUrl } : {}),
-    p_media_paths: parsed.data.mediaPaths,
-    p_poll_options: parsed.data.pollOptions,
-    p_mentions: extractMentions(parsed.data.content),
-    p_topics: extractTopics(parsed.data.content),
-  });
+  const { data, error } = await measureServerOperation(
+    "social-action",
+    "post.create",
+    "sequential",
+    () => supabase.rpc("create_social_post", {
+      p_post_type: parsed.data.postType,
+      p_content: parsed.data.content,
+      p_audience: parsed.data.audience,
+      ...(parsed.data.linkUrl ? { p_link_url: parsed.data.linkUrl } : {}),
+      p_media_paths: parsed.data.mediaPaths,
+      p_poll_options: parsed.data.pollOptions,
+      p_mentions: extractMentions(parsed.data.content),
+      p_topics: extractTopics(parsed.data.content),
+    }),
+    (result) => Boolean(result.error),
+  );
   if (error) return { error: `Could not publish your post: ${error.message}` };
   return { success: true, value: data };
 }
@@ -142,8 +167,20 @@ export async function getPostComments(postId: string) {
   const { supabase, error } = await getAuthenticatedClient();
   if (error) return { error, comments: [] };
   const [commentsResult, reactionsResult] = await Promise.all([
-    supabase.rpc("get_post_comments", { p_post_id: postId }),
-    supabase.rpc("get_post_comment_reaction_summary", { p_post_id: postId }),
+    measureServerOperation(
+      "social-action",
+      "comments.list",
+      "parallel",
+      () => supabase.rpc("get_post_comments", { p_post_id: postId }),
+      (result) => Boolean(result.error),
+    ),
+    measureServerOperation(
+      "social-action",
+      "comments.reaction_summary",
+      "parallel",
+      () => supabase.rpc("get_post_comment_reaction_summary", { p_post_id: postId }),
+      (result) => Boolean(result.error),
+    ),
   ]);
   if (commentsResult.error) {
     return { error: `Could not load comments: ${commentsResult.error.message}`, comments: [] };
@@ -163,6 +200,41 @@ export async function getPostComments(postId: string) {
       };
     }),
     reactionFeaturesAvailable: !commentReactionSummaryUnavailable,
+  };
+}
+
+export async function getPostReactionSummary(postId: string): Promise<{
+  error?: string;
+  available: boolean;
+  summary: FeedReactionSummary[];
+}> {
+  if (!socialIdSchema.safeParse(postId).success) {
+    return { error: "That post could not be found.", available: false, summary: [] };
+  }
+  const { supabase, error: authError } = await getAuthenticatedClient();
+  if (authError) return { error: authError, available: false, summary: [] };
+
+  const { data, error } = await measureServerOperation(
+    "feed",
+    "reaction_summary_on_demand",
+    "sequential",
+    () => supabase.rpc("get_post_reaction_summary", { p_post_ids: [postId] }),
+    (result) => Boolean(result.error),
+  );
+  if (error?.code === "PGRST202") return { available: false, summary: [] };
+  if (error) {
+    return {
+      error: `Could not load reaction details: ${error.message}`,
+      available: false,
+      summary: [],
+    };
+  }
+
+  return {
+    available: true,
+    summary: data.flatMap((item) => isPostReactionType(item.reaction_type)
+      ? [{ reaction_type: item.reaction_type, reaction_count: item.reaction_count }]
+      : []),
   };
 }
 
@@ -215,35 +287,86 @@ export async function toggleReaction(
   }
   const { supabase, user, error } = await getAuthenticatedClient();
   if (error) return { error };
-  const { data: current, error: readError } = await supabase
-    .from("post_reactions")
-    .select("reaction_type")
-    .eq("post_id", postId)
-    .eq("user_id", user.id)
-    .maybeSingle();
+  const { data: current, error: readError } = await measureServerOperation(
+    "social-action",
+    "reaction.read_state",
+    "sequential",
+    () => supabase
+      .from("post_reactions")
+      .select("reaction_type")
+      .eq("post_id", postId)
+      .eq("user_id", user.id)
+      .maybeSingle(),
+    (result) => Boolean(result.error),
+  );
   if (readError) return { error: `Could not read your reaction: ${readError.message}` };
 
   if (current?.reaction_type === reaction) {
-    const { error: deleteError } = await supabase
-      .from("post_reactions")
-      .delete()
-      .eq("post_id", postId)
-      .eq("user_id", user.id);
+    const { error: deleteError } = await measureServerOperation(
+      "social-action",
+      "reaction.delete",
+      "sequential",
+      () => supabase
+        .from("post_reactions")
+        .delete()
+        .eq("post_id", postId)
+        .eq("user_id", user.id),
+      (result) => Boolean(result.error),
+    );
     if (deleteError) return { error: `Could not remove your reaction: ${deleteError.message}` };
     return { success: true, value: null };
   }
 
-  const result = current
-    ? await supabase
-      .from("post_reactions")
-      .update({ reaction_type: reaction })
-      .eq("post_id", postId)
-      .eq("user_id", user.id)
-    : await supabase
-      .from("post_reactions")
-      .insert({ post_id: postId, user_id: user.id, reaction_type: reaction });
+  const result = await measureServerOperation(
+    "social-action",
+    current ? "reaction.update" : "reaction.insert",
+    "sequential",
+    () => current
+      ? supabase
+        .from("post_reactions")
+        .update({ reaction_type: reaction })
+        .eq("post_id", postId)
+        .eq("user_id", user.id)
+      : supabase
+        .from("post_reactions")
+        .insert({ post_id: postId, user_id: user.id, reaction_type: reaction }),
+    (response) => Boolean(response.error),
+  );
   const { error: saveError } = result;
   if (saveError) return { error: `Could not save your reaction: ${saveError.message}` };
+  return { success: true, value: reaction };
+}
+
+export async function setPostReaction(
+  postId: string,
+  reaction: string | null,
+): Promise<SocialActionResult> {
+  if (!socialIdSchema.safeParse(postId).success || (reaction !== null && !reactionSchema.safeParse(reaction).success)) {
+    return { error: "Choose a valid reaction." };
+  }
+  const { supabase, user, error } = await getAuthenticatedClient();
+  if (error) return { error };
+  const result = reaction === null
+    ? await measureServerOperation(
+      "social-action",
+      "reaction.set_none",
+      "sequential",
+      () => supabase.from("post_reactions").delete()
+        .eq("post_id", postId)
+        .eq("user_id", user.id),
+      (response) => Boolean(response.error),
+    )
+    : await measureServerOperation(
+      "social-action",
+      "reaction.set_value",
+      "sequential",
+      () => supabase.from("post_reactions").upsert(
+        { post_id: postId, user_id: user.id, reaction_type: reaction },
+        { onConflict: "post_id,user_id" },
+      ),
+      (response) => Boolean(response.error),
+    );
+  if (result.error) return { error: `Could not save your reaction: ${result.error.message}` };
   return { success: true, value: reaction };
 }
 
@@ -251,36 +374,116 @@ export async function toggleBookmark(postId: string): Promise<SocialActionResult
   if (!socialIdSchema.safeParse(postId).success) return { error: "That post could not be found." };
   const { supabase, user, error } = await getAuthenticatedClient();
   if (error) return { error };
-  const { data: current, error: readError } = await supabase
-    .from("bookmarks")
-    .select("post_id")
-    .eq("post_id", postId)
-    .eq("user_id", user.id)
-    .maybeSingle();
+  const { data: current, error: readError } = await measureServerOperation(
+    "social-action",
+    "bookmark.read_state",
+    "sequential",
+    () => supabase
+      .from("bookmarks")
+      .select("post_id")
+      .eq("post_id", postId)
+      .eq("user_id", user.id)
+      .maybeSingle(),
+    (result) => Boolean(result.error),
+  );
   if (readError) return { error: `Could not read your saved posts: ${readError.message}` };
-  const result = current
-    ? await supabase.from("bookmarks").delete().eq("post_id", postId).eq("user_id", user.id)
-    : await supabase.from("bookmarks").insert({ post_id: postId, user_id: user.id });
+  const result = await measureServerOperation(
+    "social-action",
+    current ? "bookmark.delete" : "bookmark.insert",
+    "sequential",
+    () => current
+      ? supabase.from("bookmarks").delete().eq("post_id", postId).eq("user_id", user.id)
+      : supabase.from("bookmarks").insert({ post_id: postId, user_id: user.id }),
+    (response) => Boolean(response.error),
+  );
   if (result.error) return { error: `Could not update your saved posts: ${result.error.message}` };
   return { success: true, value: current ? null : "saved" };
+}
+
+export async function setPostBookmarked(postId: string, bookmarked: boolean): Promise<SocialBooleanActionResult> {
+  if (!socialIdSchema.safeParse(postId).success) return { error: "That post could not be found." };
+  const { supabase, user, error } = await getAuthenticatedClient();
+  if (error) return { error };
+  const result = bookmarked
+    ? await measureServerOperation(
+      "social-action",
+      "bookmark.set_saved",
+      "sequential",
+      () => supabase.from("bookmarks").upsert(
+        { post_id: postId, user_id: user.id },
+        { onConflict: "post_id,user_id", ignoreDuplicates: true },
+      ),
+      (response) => Boolean(response.error),
+    )
+    : await measureServerOperation(
+      "social-action",
+      "bookmark.set_removed",
+      "sequential",
+      () => supabase.from("bookmarks").delete()
+        .eq("post_id", postId)
+        .eq("user_id", user.id),
+      (response) => Boolean(response.error),
+    );
+  if (result.error) return { error: `Could not update your saved posts: ${result.error.message}` };
+  return { success: true, value: bookmarked };
 }
 
 export async function toggleRepost(postId: string): Promise<SocialActionResult> {
   if (!socialIdSchema.safeParse(postId).success) return { error: "That post could not be found." };
   const { supabase, user, error } = await getAuthenticatedClient();
   if (error) return { error };
-  const { data: current, error: readError } = await supabase
-    .from("reposts")
-    .select("post_id")
-    .eq("post_id", postId)
-    .eq("user_id", user.id)
-    .maybeSingle();
+  const { data: current, error: readError } = await measureServerOperation(
+    "social-action",
+    "repost.read_state",
+    "sequential",
+    () => supabase
+      .from("reposts")
+      .select("post_id")
+      .eq("post_id", postId)
+      .eq("user_id", user.id)
+      .maybeSingle(),
+    (result) => Boolean(result.error),
+  );
   if (readError) return { error: `Could not read your repost: ${readError.message}` };
-  const result = current
-    ? await supabase.from("reposts").delete().eq("post_id", postId).eq("user_id", user.id)
-    : await supabase.from("reposts").insert({ post_id: postId, user_id: user.id });
+  const result = await measureServerOperation(
+    "social-action",
+    current ? "repost.delete" : "repost.insert",
+    "sequential",
+    () => current
+      ? supabase.from("reposts").delete().eq("post_id", postId).eq("user_id", user.id)
+      : supabase.from("reposts").insert({ post_id: postId, user_id: user.id }),
+    (response) => Boolean(response.error),
+  );
   if (result.error) return { error: `Could not update your repost: ${result.error.message}` };
   return { success: true, value: current ? null : "reposted" };
+}
+
+export async function setPostReposted(postId: string, reposted: boolean): Promise<SocialBooleanActionResult> {
+  if (!socialIdSchema.safeParse(postId).success) return { error: "That post could not be found." };
+  const { supabase, user, error } = await getAuthenticatedClient();
+  if (error) return { error };
+  const result = reposted
+    ? await measureServerOperation(
+      "social-action",
+      "repost.set_added",
+      "sequential",
+      () => supabase.from("reposts").upsert(
+        { post_id: postId, user_id: user.id },
+        { onConflict: "post_id,user_id", ignoreDuplicates: true },
+      ),
+      (response) => Boolean(response.error),
+    )
+    : await measureServerOperation(
+      "social-action",
+      "repost.set_removed",
+      "sequential",
+      () => supabase.from("reposts").delete()
+        .eq("post_id", postId)
+        .eq("user_id", user.id),
+      (response) => Boolean(response.error),
+    );
+  if (result.error) return { error: `Could not update your repost: ${result.error.message}` };
+  return { success: true, value: reposted };
 }
 
 export async function createComment(
@@ -295,22 +498,34 @@ export async function createComment(
   const { supabase, error } = await getAuthenticatedClient();
   if (error) return { error };
   if (parentId) {
-    const { data: parent, error: parentError } = await supabase
-      .from("comments")
-      .select("id, post_id, parent_id")
-      .eq("id", parentId)
-      .maybeSingle();
+    const { data: parent, error: parentError } = await measureServerOperation(
+      "social-action",
+      "comment.verify_reply_target",
+      "sequential",
+      () => supabase
+        .from("comments")
+        .select("id, post_id, parent_id")
+        .eq("id", parentId)
+        .maybeSingle(),
+      (result) => Boolean(result.error),
+    );
     if (parentError) return { error: `Could not verify the reply target: ${parentError.message}` };
     if (!parent || parent.post_id !== postId || parent.parent_id !== null) {
       return { error: "Replies can only be added to a top-level comment on this post." };
     }
   }
-  const { data, error: commentError } = await supabase.rpc("create_social_comment", {
-    p_post_id: postId,
-    p_content: parsedContent.data,
-    ...(parentId ? { p_parent_id: parentId } : {}),
-    p_mentions: extractMentions(parsedContent.data),
-  });
+  const { data, error: commentError } = await measureServerOperation(
+    "social-action",
+    "comment.create",
+    "sequential",
+    () => supabase.rpc("create_social_comment", {
+      p_post_id: postId,
+      p_content: parsedContent.data,
+      ...(parentId ? { p_parent_id: parentId } : {}),
+      p_mentions: extractMentions(parsedContent.data),
+    }),
+    (result) => Boolean(result.error),
+  );
   if (commentError) return { error: `Could not add your comment: ${commentError.message}` };
   return { success: true, value: data };
 }
@@ -353,20 +568,60 @@ export async function toggleCommentReaction(commentId: string): Promise<SocialAc
   if (!socialIdSchema.safeParse(commentId).success) return { error: "That comment could not be found." };
   const { supabase, user, error } = await getAuthenticatedClient();
   if (error) return { error };
-  const { data: current, error: readError } = await supabase
-    .from("comment_reactions")
-    .select("comment_id")
-    .eq("comment_id", commentId)
-    .eq("user_id", user.id)
-    .maybeSingle();
+  const { data: current, error: readError } = await measureServerOperation(
+    "social-action",
+    "comment_reaction.read_state",
+    "sequential",
+    () => supabase
+      .from("comment_reactions")
+      .select("comment_id")
+      .eq("comment_id", commentId)
+      .eq("user_id", user.id)
+      .maybeSingle(),
+    (result) => Boolean(result.error),
+  );
   if (readError) return { error: `Could not check your comment reaction: ${readError.message}` };
-  const result = current
-    ? await supabase.from("comment_reactions").delete()
-      .eq("comment_id", commentId).eq("user_id", user.id)
-    : await supabase.from("comment_reactions")
-      .insert({ comment_id: commentId, user_id: user.id });
+  const result = await measureServerOperation(
+    "social-action",
+    current ? "comment_reaction.delete" : "comment_reaction.insert",
+    "sequential",
+    () => current
+      ? supabase.from("comment_reactions").delete()
+        .eq("comment_id", commentId).eq("user_id", user.id)
+      : supabase.from("comment_reactions")
+        .insert({ comment_id: commentId, user_id: user.id }),
+    (response) => Boolean(response.error),
+  );
   if (result.error) return { error: `Could not save your comment reaction: ${result.error.message}` };
   return { success: true, value: current ? null : "liked" };
+}
+
+export async function setCommentReacted(commentId: string, reacted: boolean): Promise<SocialBooleanActionResult> {
+  if (!socialIdSchema.safeParse(commentId).success) return { error: "That comment could not be found." };
+  const { supabase, user, error } = await getAuthenticatedClient();
+  if (error) return { error };
+  const result = reacted
+    ? await measureServerOperation(
+      "social-action",
+      "comment_reaction.set_added",
+      "sequential",
+      () => supabase.from("comment_reactions").upsert(
+        { comment_id: commentId, user_id: user.id },
+        { onConflict: "comment_id,user_id", ignoreDuplicates: true },
+      ),
+      (response) => Boolean(response.error),
+    )
+    : await measureServerOperation(
+      "social-action",
+      "comment_reaction.set_removed",
+      "sequential",
+      () => supabase.from("comment_reactions").delete()
+        .eq("comment_id", commentId)
+        .eq("user_id", user.id),
+      (response) => Boolean(response.error),
+    );
+  if (result.error) return { error: `Could not save your comment reaction: ${result.error.message}` };
+  return { success: true, value: reacted };
 }
 
 export async function voteInPoll(postId: string, optionId: string): Promise<SocialActionResult> {
@@ -375,10 +630,16 @@ export async function voteInPoll(postId: string, optionId: string): Promise<Soci
   }
   const { supabase, error } = await getAuthenticatedClient();
   if (error) return { error };
-  const { error: voteError } = await supabase.rpc("vote_in_poll", {
-    p_poll_id: postId,
-    p_option_id: optionId,
-  });
+  const { error: voteError } = await measureServerOperation(
+    "social-action",
+    "poll.vote",
+    "sequential",
+    () => supabase.rpc("vote_in_poll", {
+      p_poll_id: postId,
+      p_option_id: optionId,
+    }),
+    (result) => Boolean(result.error),
+  );
   if (voteError) return { error: `Could not record your vote: ${voteError.message}` };
   return { success: true };
 }
@@ -413,35 +674,118 @@ export async function toggleFollow(profileId: string): Promise<SocialActionResul
   if (error) return { error };
   if (profileId === user.id) return { error: "You cannot follow your own profile." };
 
-  const { data: current, error: readError } = await supabase
-    .from("follows")
-    .select("status")
-    .eq("follower_id", user.id)
-    .eq("followed_id", profileId)
-    .maybeSingle();
+  const { data: current, error: readError } = await measureServerOperation(
+    "social-action",
+    "follow.read_state",
+    "sequential",
+    () => supabase
+      .from("follows")
+      .select("status")
+      .eq("follower_id", user.id)
+      .eq("followed_id", profileId)
+      .maybeSingle(),
+    (result) => Boolean(result.error),
+  );
   if (readError) return { error: `Could not check your follow status: ${readError.message}` };
   if (current) {
-    const { error: deleteError } = await supabase
-      .from("follows")
-      .delete()
-      .eq("follower_id", user.id)
-      .eq("followed_id", profileId);
+    const { error: deleteError } = await measureServerOperation(
+      "social-action",
+      "follow.delete",
+      "sequential",
+      () => supabase
+        .from("follows")
+        .delete()
+        .eq("follower_id", user.id)
+        .eq("followed_id", profileId),
+      (result) => Boolean(result.error),
+    );
     if (deleteError) return { error: `Could not unfollow this student: ${deleteError.message}` };
     return { success: true, value: null };
   }
-  const { data: isPublic, error: visibilityError } = await supabase.rpc("is_profile_public", {
-    p_profile_id: profileId,
-  });
+  const { data: isPublic, error: visibilityError } = await measureServerOperation(
+    "social-action",
+    "follow.profile_visibility",
+    "sequential",
+    () => supabase.rpc("is_profile_public", { p_profile_id: profileId }),
+    (result) => Boolean(result.error),
+  );
   if (visibilityError) return { error: `Could not check this profile: ${visibilityError.message}` };
   const status = isPublic ? "active" : "pending";
-  const { error: followError } = await supabase.from("follows").insert({
-    follower_id: user.id,
-    followed_id: profileId,
-    status,
-  });
+  const { error: followError } = await measureServerOperation(
+    "social-action",
+    "follow.insert",
+    "sequential",
+    () => supabase.from("follows").insert({
+      follower_id: user.id,
+      followed_id: profileId,
+      status,
+    }),
+    (result) => Boolean(result.error),
+  );
   if (followError) {
     if (followError.code === "23503") return { error: "This profile is unavailable." };
     return { error: `Could not follow this student: ${followError.message}` };
+  }
+  return { success: true, value: status };
+}
+
+export async function setFollow(profileId: string, following: boolean): Promise<SocialActionResult> {
+  if (!socialIdSchema.safeParse(profileId).success) return { error: "That profile could not be found." };
+  const { supabase, user, error } = await getAuthenticatedClient();
+  if (error) return { error };
+  if (profileId === user.id) return { error: "You cannot follow your own profile." };
+
+  if (!following) {
+    const { error: deleteError } = await measureServerOperation(
+      "social-action",
+      "follow.set_removed",
+      "sequential",
+      () => supabase.from("follows")
+        .delete()
+        .eq("follower_id", user.id)
+        .eq("followed_id", profileId),
+      (result) => Boolean(result.error),
+    );
+    if (deleteError) return { error: `Could not unfollow this student: ${deleteError.message}` };
+    return { success: true, value: null };
+  }
+
+  const { data: current, error: readError } = await measureServerOperation(
+    "social-action",
+    "follow.set_read_state",
+    "sequential",
+    () => supabase.from("follows")
+      .select("status")
+      .eq("follower_id", user.id)
+      .eq("followed_id", profileId)
+      .maybeSingle(),
+    (result) => Boolean(result.error),
+  );
+  if (readError) return { error: `Could not check your follow status: ${readError.message}` };
+  if (current) return { success: true, value: current.status };
+
+  const { data: isPublic, error: visibilityError } = await measureServerOperation(
+    "social-action",
+    "follow.set_profile_visibility",
+    "sequential",
+    () => supabase.rpc("is_profile_public", { p_profile_id: profileId }),
+    (result) => Boolean(result.error),
+  );
+  if (visibilityError) return { error: `Could not check this profile: ${visibilityError.message}` };
+  const status = isPublic ? "active" : "pending";
+  const { error: insertError } = await measureServerOperation(
+    "social-action",
+    "follow.set_added",
+    "sequential",
+    () => supabase.from("follows").upsert(
+      { follower_id: user.id, followed_id: profileId, status },
+      { onConflict: "follower_id,followed_id", ignoreDuplicates: true },
+    ),
+    (result) => Boolean(result.error),
+  );
+  if (insertError) {
+    if (insertError.code === "23503") return { error: "This profile is unavailable." };
+    return { error: `Could not follow this student: ${insertError.message}` };
   }
   return { success: true, value: status };
 }
@@ -452,9 +796,13 @@ export async function markNotificationsRead(ids: string[]): Promise<SocialAction
   if (parsed.data.length === 0) return { success: true };
   const { supabase, error } = await getAuthenticatedClient();
   if (error) return { error };
-  const { error: updateError } = await supabase.rpc("mark_notifications_read", {
-    p_notification_ids: parsed.data,
-  });
+  const { error: updateError } = await measureServerOperation(
+    "social-action",
+    "notifications.mark_read",
+    "sequential",
+    () => supabase.rpc("mark_notifications_read", { p_notification_ids: parsed.data }),
+    (result) => Boolean(result.error),
+  );
   if (updateError) return { error: `Could not update notifications: ${updateError.message}` };
   return { success: true };
 }

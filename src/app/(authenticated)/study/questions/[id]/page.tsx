@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, Check, ThumbsUp } from "lucide-react";
+import { ArrowLeft, Check } from "lucide-react";
 import { AppShell } from "@/app/components/app-shell";
 import { MigrationNotice } from "@/app/components/migration-notice";
-import { submitAcceptAnswer, submitAcademicAnswer, voteAcademicAnswer } from "@/app/ecosystem-actions";
+import { AcademicAnswerVote } from "@/app/components/academic-answer-vote";
+import { submitAcceptAnswer, submitAcademicAnswer } from "@/app/ecosystem-actions";
 import { getAuthenticatedAppContext } from "@/lib/supabase/authenticated-app-context";
 import { isMigrationMissing } from "@/lib/supabase/migration-status";
 
@@ -35,8 +36,16 @@ export default async function QuestionDetailPage({ params }: QuestionDetailProps
     .order("vote_count", { ascending: false })
     .order("created_at", { ascending: true });
   const authorIds = [...new Set([question.author_id, ...(answers ?? []).map((answer) => answer.author_id)])];
-  const authorsResult = await supabase.from("profiles").select("id, username, full_name").in("id", authorIds);
+  const answerIds = (answers ?? []).map((answer) => answer.id);
+  const [authorsResult, votesResult] = await Promise.all([
+    supabase.from("profiles").select("id, username, full_name").in("id", authorIds),
+    answerIds.length
+      ? supabase.from("academic_answer_votes").select("answer_id").eq("user_id", user.id).in("answer_id", answerIds)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  if (votesResult.error) throw new Error(`Could not load your answer votes: ${votesResult.error.message}`);
   const authorById = new Map((authorsResult.data ?? []).map((author) => [author.id, author]));
+  const votedAnswerIds = new Set((votesResult.data ?? []).map((vote) => vote.answer_id));
   const isAuthor = question.author_id === user.id;
 
   return (
@@ -67,11 +76,12 @@ export default async function QuestionDetailPage({ params }: QuestionDetailProps
                 {question.accepted_answer_id === answer.id && <p className="accepted-label"><Check size={14} /> Accepted answer</p>}
                 <p>{answer.body}</p>
                 <div className="answer-meta">
-                  <small>@{authorById.get(answer.author_id)?.username ?? "student"} · {answer.vote_count} votes</small>
-                  <form action={voteAcademicAnswer}>
-                    <input type="hidden" name="answerId" value={answer.id} />
-                    <button className="icon-link" type="submit" aria-label="Upvote answer"><ThumbsUp size={15} /> Helpful</button>
-                  </form>
+                  <small>@{authorById.get(answer.author_id)?.username ?? "student"}</small>
+                  <AcademicAnswerVote
+                    answerId={answer.id}
+                    initialCount={answer.vote_count}
+                    initialVoted={votedAnswerIds.has(answer.id)}
+                  />
                   {isAuthor && question.accepted_answer_id !== answer.id && (
                     <form action={submitAcceptAnswer}>
                       <input type="hidden" name="questionId" value={question.id} />

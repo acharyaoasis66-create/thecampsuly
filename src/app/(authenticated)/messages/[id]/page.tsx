@@ -1,51 +1,83 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/app/components/app-shell";
 import { MessagesThread, type MessageParticipant } from "@/app/components/messages-thread";
 import { inviteGroupMembers } from "@/app/ecosystem-actions";
 import { getAuthenticatedAppContext } from "@/lib/supabase/authenticated-app-context";
+import { measureServerOperation } from "@/lib/performance/server";
+import MessageDetailLoading from "./loading";
 
-export interface MessageDetailPageProps {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string }>;
-}
+type AuthenticatedContext = Awaited<ReturnType<typeof getAuthenticatedAppContext>>;
 
-export default async function MessageDetailPage({
-  params,
-  searchParams,
-}: MessageDetailPageProps) {
-  const [{ id }, query] = await Promise.all([params, searchParams]);
-  const { supabase, user, profile } = await getAuthenticatedAppContext();
-  const conversationResult = await supabase
-    .from("conversations")
-    .select("id, conversation_type, title")
-    .eq("id", id)
-    .maybeSingle();
-
-  if (conversationResult.error) throw new Error(`Could not load this conversation: ${conversationResult.error.message}`);
-  const conversation = conversationResult.data;
-  if (!conversation) redirect("/messages");
-
-  const [membersResult, messagesResult] = await Promise.all([
-    supabase.from("conversation_members")
+async function MessageContent({
+  id,
+  errorMessage,
+  supabase,
+  user,
+  profile,
+}: {
+  id: string;
+  errorMessage?: string;
+  supabase: AuthenticatedContext["supabase"];
+  user: AuthenticatedContext["user"];
+  profile: AuthenticatedContext["profile"];
+}) {
+  const membersResult = await measureServerOperation(
+    "message-thread",
+    "memberships.verify_and_list",
+    "sequential",
+    () => supabase.from("conversation_members")
       .select("user_id, role, last_read_at")
       .eq("conversation_id", id),
-    supabase.from("messages")
+    (result) => Boolean(result.error),
+  );
+  if (membersResult.error) throw new Error(`Could not load conversation members: ${membersResult.error.message}`);
+  if (!membersResult.data.some((member) => member.user_id === user.id)) redirect("/messages");
+
+  const conversationPromise = measureServerOperation(
+    "message-thread",
+    "conversation.load",
+    "parallel",
+    () => supabase.from("conversations")
+      .select("id, conversation_type, title")
+      .eq("id", id)
+      .maybeSingle(),
+    (result) => Boolean(result.error),
+  );
+  const messagesPromise = measureServerOperation(
+    "message-thread",
+    "messages.initial_page",
+    "parallel",
+    () => supabase.from("messages")
       .select("id, conversation_id, sender_id, content, created_at")
       .eq("conversation_id", id)
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
       .limit(100),
-  ]);
-  if (membersResult.error) throw new Error(`Could not load conversation members: ${membersResult.error.message}`);
-  if (messagesResult.error) throw new Error(`Could not load messages: ${messagesResult.error.message}`);
-  if (!membersResult.data.some((member) => member.user_id === user.id)) redirect("/messages");
-
+    (result) => Boolean(result.error),
+  );
   const memberIds = membersResult.data.map((member) => member.user_id);
-  const profilesResult = await supabase
-    .from("profiles")
-    .select("id, username, full_name, avatar_url")
-    .in("id", memberIds);
+  const profilesPromise = measureServerOperation(
+    "message-thread",
+    "profiles.participants",
+    "parallel",
+    () => supabase.from("profiles")
+      .select("id, username, full_name, avatar_url")
+      .in("id", memberIds),
+    (result) => Boolean(result.error),
+  );
+
+  const [conversationResult, messagesResult, profilesResult] = await Promise.all([
+    conversationPromise,
+    messagesPromise,
+    profilesPromise,
+  ]);
+  if (conversationResult.error) throw new Error(`Could not load this conversation: ${conversationResult.error.message}`);
+  const conversation = conversationResult.data;
+  if (!conversation) redirect("/messages");
+  if (messagesResult.error) throw new Error(`Could not load messages: ${messagesResult.error.message}`);
   if (profilesResult.error) throw new Error(`Could not load conversation participants: ${profilesResult.error.message}`);
+
   const profilesById = new Map(profilesResult.data.map((member) => [member.id, member]));
   const participants: MessageParticipant[] = membersResult.data.map((member) => {
     const memberProfile = profilesById.get(member.user_id);
@@ -87,7 +119,7 @@ export default async function MessageDetailPage({
 
   return (
     <AppShell profile={profile} active="messages" context={context}>
-      {query.error && <p className="form-message form-error ecosystem-message" role="alert">{query.error}</p>}
+      {errorMessage && <p className="form-message form-error ecosystem-message" role="alert">{errorMessage}</p>}
       <MessagesThread
         key={id}
         conversationId={id}
@@ -96,6 +128,32 @@ export default async function MessageDetailPage({
         participants={participants}
         group={conversation.conversation_type === "group"}
       />
+    </AppShell>
+  );
+}
+
+export interface MessageDetailPageProps {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ error?: string }>;
+}
+
+export default async function MessageDetailPage({
+  params,
+  searchParams,
+}: MessageDetailPageProps) {
+  const [{ id }, query] = await Promise.all([params, searchParams]);
+  const context = await getAuthenticatedAppContext();
+  return (
+    <AppShell profile={context.profile} active="messages">
+      <Suspense fallback={<MessageDetailLoading />}>
+        <MessageContent
+          id={id}
+          errorMessage={query.error}
+          supabase={context.supabase}
+          user={context.user}
+          profile={context.profile}
+        />
+      </Suspense>
     </AppShell>
   );
 }

@@ -55,7 +55,7 @@ export async function joinCommunity(formData: FormData): Promise<void> {
   requireSupabase();
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return;
+  if (!user) throw new Error("Your session has expired. Sign in again to join this community.");
   const communityId = String(formData.get("communityId") ?? "");
   const status = String(formData.get("status") ?? "active") === "pending" ? "pending" : "active";
   const { error } = await supabase.from("community_memberships").insert({
@@ -73,7 +73,7 @@ export async function leaveCommunity(formData: FormData): Promise<void> {
   requireSupabase();
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return;
+  if (!user) throw new Error("Your session has expired. Sign in again to leave this community.");
   const communityId = String(formData.get("communityId") ?? "");
   const { error } = await supabase.from("community_memberships")
     .delete()
@@ -153,7 +153,7 @@ export async function joinStudyRoom(formData: FormData): Promise<void> {
   requireSupabase();
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return;
+  if (!user) throw new Error("Your session has expired. Sign in again to join this study room.");
   const { error } = await supabase.from("study_room_participants").insert({
     room_id: String(formData.get("roomId") ?? ""),
     user_id: user.id,
@@ -217,10 +217,11 @@ export async function voteAcademicAnswer(formData: FormData): Promise<void> {
   requireSupabase();
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return;
-  const answerId = String(formData.get("answerId") ?? "");
+  if (!user) throw new Error("Your session has expired. Sign in again to vote.");
+  const parsedAnswerId = z.string().uuid().safeParse(String(formData.get("answerId") ?? ""));
+  if (!parsedAnswerId.success) throw new Error("Choose a valid answer.");
   const { error } = await supabase.from("academic_answer_votes").insert({
-    answer_id: answerId,
+    answer_id: parsedAnswerId.data,
     user_id: user.id,
   });
   if (error && error.code !== "23505") throw new Error(`Could not vote for this answer: ${error.message}`);
@@ -287,7 +288,7 @@ export async function bookmarkStudyResource(formData: FormData): Promise<void> {
   requireSupabase();
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return;
+  if (!user) throw new Error("Your session has expired. Sign in again to save this resource.");
   const resourceId = String(formData.get("resourceId") ?? "");
   const { error } = await supabase.from("study_resource_bookmarks").insert({
     resource_id: resourceId,
@@ -374,7 +375,7 @@ export async function saveOpportunity(formData: FormData): Promise<void> {
   requireSupabase();
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return;
+  if (!user) throw new Error("Your session has expired. Sign in again to save this opportunity.");
   const { error } = await supabase.from("saved_opportunities").insert({
     opportunity_id: String(formData.get("opportunityId") ?? ""),
     user_id: user.id,

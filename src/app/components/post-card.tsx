@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { Suspense, use, useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import {
   Bookmark,
   Check,
@@ -16,8 +16,13 @@ import {
   Trash2,
 } from "lucide-react";
 import type { Database } from "@/lib/supabase/database.types";
-import type { FeedPost, PostReactionType } from "@/lib/social/data";
+import type { FeedPost, FeedReactionSummaryLoad, PostReactionType } from "@/lib/social/data";
 import { Avatar } from "./avatar";
+import {
+  measureClientOperation,
+  measurePrimaryFeedImageDecode,
+  recordOptimisticFeedback,
+} from "./performance-metrics";
 import {
   createComment,
   deleteComment,
@@ -26,12 +31,14 @@ import {
   editPost,
   getPostComments,
   reportPost,
-  toggleBookmark,
-  toggleCommentReaction,
-  toggleReaction,
-  toggleRepost,
+  setCommentReacted,
+  setPostBookmarked,
+  setPostReaction,
+  setPostReposted,
+  getPostReactionSummary,
   voteInPoll,
 } from "../social-actions";
+import { useOptimisticMutation } from "./use-optimistic-mutation";
 
 type CommentRow = Omit<
   Database["public"]["Functions"]["get_post_comments"]["Returns"][number],
@@ -42,6 +49,7 @@ type CommentRow = Omit<
   reaction_count: number;
   viewer_reacted: boolean;
   optimistic?: boolean;
+  localOnly?: boolean;
 };
 const reactions: { type: PostReactionType; label: string; emoji: string }[] = [
   { type: "like", label: "Like", emoji: "👍" },
@@ -146,12 +154,79 @@ function postKindLabel(kind: string) {
   }[kind] ?? "STUDENT NOTE";
 }
 
+function ReactionSummaryHydrator({
+  promise,
+  onLoaded,
+}: {
+  promise: Promise<FeedReactionSummaryLoad>;
+  onLoaded: (result: FeedReactionSummaryLoad) => void;
+}) {
+  const result = use(promise);
+  useEffect(() => onLoaded(result), [onLoaded, result]);
+  return null;
+}
+
+function CommentReactionControl({
+  commentId,
+  reacted,
+  count,
+  available,
+  onChange,
+}: {
+  commentId: string;
+  reacted: boolean;
+  count: number;
+  available: boolean;
+  onChange: (value: boolean, previous: boolean) => void;
+}) {
+  const [error, setError] = useState("");
+  const mutation = useOptimisticMutation(
+    reacted,
+    (value) => measureClientOperation(
+      "feed",
+      "comment_reaction",
+      () => setCommentReacted(commentId, value),
+      (response) => Boolean(response.error),
+    ),
+    {
+      onChange,
+      onError: setError,
+      onClearError: () => setError(""),
+    },
+  );
+  return (
+    <>
+      <button
+        className={`text-button comment-like-button${mutation.value ? " comment-like-active" : ""}`}
+        type="button"
+        onClick={() => {
+          recordOptimisticFeedback("feed.comment-reaction");
+          mutation.update((current) => !current);
+        }}
+        aria-busy={mutation.pending || undefined}
+        aria-pressed={mutation.value}
+        aria-label={mutation.value ? "Unlike comment" : "Like comment"}
+        disabled={!available}
+      >
+        <Heart size={13} fill={mutation.value ? "currentColor" : "none"} />
+        {count > 0 && <span>{count}</span>}
+      </button>
+      {error && (
+        <span className="comment-reaction-error" role="alert">
+          {error} <button className="text-button" type="button" onClick={mutation.retry}>Retry</button>
+        </span>
+      )}
+    </>
+  );
+}
+
 export interface PostCardProps {
   readonly initialPost: FeedPost;
   readonly currentUserId: string;
   readonly onDeleted?: (postId: string) => void;
   readonly prioritizeMedia?: boolean;
   readonly socialMigrationPending?: boolean;
+  readonly reactionSummaryPromise?: Promise<FeedReactionSummaryLoad>;
 }
 
 export function PostCard({
@@ -160,15 +235,24 @@ export function PostCard({
   onDeleted,
   prioritizeMedia = false,
   socialMigrationPending = false,
+  reactionSummaryPromise,
 }: PostCardProps) {
-  const [post, setPost] = useState(initialPost);
+  const [postState, setPost] = useState(initialPost);
+  const post = postState.media.length === initialPost.media.length
+    && postState.media.every((media, index) => media.signed_url === initialPost.media[index]?.signed_url)
+    ? postState
+    : { ...postState, media: initialPost.media };
   const [comments, setComments] = useState<CommentRow[]>([]);
   const [commentReactionsAvailable, setCommentReactionsAvailable] = useState(true);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [reactionSummaryOpen, setReactionSummaryOpen] = useState(false);
+  const [reactionSummaryLoaded, setReactionSummaryLoaded] = useState(initialPost.reaction_count === 0);
+  const [reactionSummaryLoading, setReactionSummaryLoading] = useState(false);
+  const [reactionSummaryError, setReactionSummaryError] = useState("");
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [commentsError, setCommentsError] = useState("");
   const [commentText, setCommentText] = useState("");
+  const commentDraftRef = useRef("");
   const [replyTo, setReplyTo] = useState<CommentRow | null>(null);
   const [visibleCommentCount, setVisibleCommentCount] = useState(6);
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
@@ -181,11 +265,26 @@ export function PostCard({
   const [reportReason, setReportReason] = useState("other");
   const [reportDetails, setReportDetails] = useState("");
   const [deleted, setDeleted] = useState(false);
+  const [retryableAction, setRetryableAction] = useState<"reaction" | "bookmark" | "repost" | null>(null);
   const reactionSummaryControlRef = useRef<HTMLDivElement>(null);
   const reactionSummaryButtonRef = useRef<HTMLButtonElement>(null);
+  const reactionSummaryRequestRef = useRef(false);
+  const reactionVersionRef = useRef(0);
+  const onReactionSummaryLoaded = useCallback((result: FeedReactionSummaryLoad) => {
+    if (result.error) {
+      setReactionSummaryError(result.error);
+      return;
+    }
+    if (reactionVersionRef.current !== 0) return;
+    setPost((current) => ({
+      ...current,
+      reaction_summary: result.summariesByPost[current.id] ?? [],
+      reaction_summary_available: result.available,
+    }));
+    setReactionSummaryLoaded(true);
+  }, []);
 
   const isOwner = post.author_id === currentUserId;
-  const primaryReaction = reactions.find((item) => item.type === post.my_reaction) ?? reactions[0];
 
   useEffect(() => {
     if (!reactionSummaryOpen) return;
@@ -229,78 +328,137 @@ export function PostCard({
     return [...counts].map(([reaction_type, reaction_count]) => ({ reaction_type, reaction_count }));
   }
 
-  async function react(reaction: PostReactionType) {
-    if (busy) return;
-    setFeedback("");
-    setBusy("reaction");
-    const previous = post;
-    const nextReaction = post.my_reaction === reaction ? null : reaction;
-    setPost((current) => {
-      const summary = updateReactionSummary(current, current.my_reaction, nextReaction);
-      return {
+  const reactionMutation = useOptimisticMutation<string | null>(
+    initialPost.my_reaction,
+    (value) => measureClientOperation(
+      "feed",
+      "reaction",
+      () => setPostReaction(post.id, value),
+      (response) => Boolean(response.error),
+    ),
+    {
+      onChange: (value, previous) => {
+        reactionVersionRef.current += 1;
+        setPost((current) => ({
+          ...current,
+          my_reaction: value,
+          reaction_count: Math.max(0, current.reaction_count
+            + (previous ? value ? 0 : -1 : value ? 1 : 0)),
+          reaction_summary: updateReactionSummary(current, getReactionType(previous), getReactionType(value)),
+        }));
+      },
+      onError: (message) => {
+        setFeedback(message);
+        setRetryableAction("reaction");
+      },
+      onClearError: () => {
+        setFeedback("");
+        setRetryableAction(null);
+      },
+    },
+  );
+  const bookmarkMutation = useOptimisticMutation(
+    initialPost.is_bookmarked,
+    (value) => measureClientOperation(
+      "feed",
+      "bookmark",
+      () => setPostBookmarked(post.id, value),
+      (response) => Boolean(response.error),
+    ),
+    {
+      onChange: (value) => setPost((current) => ({ ...current, is_bookmarked: value })),
+      onError: (message) => {
+        setFeedback(message);
+        setRetryableAction("bookmark");
+      },
+      onClearError: () => {
+        setFeedback("");
+        setRetryableAction(null);
+      },
+    },
+  );
+  const repostMutation = useOptimisticMutation(
+    initialPost.is_reposted,
+    (value) => measureClientOperation(
+      "feed",
+      "repost",
+      () => setPostReposted(post.id, value),
+      (response) => Boolean(response.error),
+    ),
+    {
+      onChange: (value, previous) => setPost((current) => ({
         ...current,
-        my_reaction: nextReaction,
-        reaction_count: Math.max(0, current.reaction_count
-          + (current.my_reaction ? nextReaction ? 0 : -1 : 1)),
-        reaction_summary: summary,
-      };
-    });
+        is_reposted: value,
+        repost_count: Math.max(0, current.repost_count + (value === previous ? 0 : value ? 1 : -1)),
+      })),
+      onError: (message) => {
+        setFeedback(message);
+        setRetryableAction("repost");
+      },
+      onClearError: () => {
+        setFeedback("");
+        setRetryableAction(null);
+      },
+    },
+  );
+  const primaryReaction = reactions.find((item) => item.type === reactionMutation.value) ?? reactions[0];
+
+  async function loadReactionSummary() {
+    if (reactionSummaryLoaded || reactionSummaryRequestRef.current) return;
+    reactionSummaryRequestRef.current = true;
+    setReactionSummaryLoading(true);
+    setReactionSummaryError("");
+    const requestVersion = reactionVersionRef.current;
     try {
-      const result = await toggleReaction(post.id, reaction);
+      const result = await measureClientOperation(
+        "feed",
+        "reaction_summary",
+        () => getPostReactionSummary(post.id),
+        (response) => Boolean(response.error),
+      );
       if (result.error) {
-        setPost(previous);
-        setFeedback(result.error);
+        setReactionSummaryError(result.error);
+        return;
       }
-    } catch (actionError) {
-      setPost(previous);
-      setFeedback(actionError instanceof Error ? actionError.message : "Your reaction could not be saved.");
+      if (requestVersion !== reactionVersionRef.current) return;
+      setPost((current) => ({
+        ...current,
+        reaction_summary: result.summary,
+        reaction_summary_available: result.available,
+      }));
+      setReactionSummaryLoaded(true);
+    } catch (summaryError) {
+      setReactionSummaryError(summaryError instanceof Error
+        ? summaryError.message
+        : "Reaction details could not be loaded.");
     } finally {
-      setBusy("");
+      reactionSummaryRequestRef.current = false;
+      setReactionSummaryLoading(false);
     }
   }
 
-  async function toggleSaved() {
-    if (busy) return;
-    setFeedback("");
-    setBusy("bookmark");
-    const previous = post;
-    setPost((current) => ({ ...current, is_bookmarked: !current.is_bookmarked }));
-    try {
-      const result = await toggleBookmark(post.id);
-      if (result.error) {
-        setPost(previous);
-        setFeedback(result.error);
-      }
-    } catch (actionError) {
-      setPost(previous);
-      setFeedback(actionError instanceof Error ? actionError.message : "Your saved posts could not be updated.");
-    } finally {
-      setBusy("");
+  function toggleReactionSummary() {
+    if (reactionSummaryOpen) {
+      setReactionSummaryOpen(false);
+      return;
     }
+    setReactionSummaryOpen(true);
+    void loadReactionSummary();
   }
 
-  async function toggleReposted() {
-    if (busy) return;
-    setFeedback("");
-    setBusy("repost");
-    const previous = post;
-    setPost((current) => ({
-      ...current,
-      is_reposted: !current.is_reposted,
-      repost_count: Math.max(0, current.repost_count + (current.is_reposted ? -1 : 1)),
-    }));
-    try {
-      const result = await toggleRepost(post.id);
-      if (result.error) {
-        setPost(previous);
-        setFeedback(result.error);
-      }
-    } catch (actionError) {
-      setPost(previous);
-      setFeedback(actionError instanceof Error ? actionError.message : "Your repost could not be saved.");
-    } finally {
-      setBusy("");
-    }
+  function react(reaction: PostReactionType) {
+    recordOptimisticFeedback("feed.reaction");
+    reactionMutation.update((current) => current === reaction ? null : reaction);
+  }
+
+  function toggleSaved() {
+    recordOptimisticFeedback("feed.bookmark");
+    bookmarkMutation.update((current) => !current);
+  }
+
+  function toggleReposted() {
+    recordOptimisticFeedback("feed.repost");
+    repostMutation.update((current) => !current);
   }
 
   async function openComments() {
@@ -313,7 +471,14 @@ export function PostCard({
       const result = await getPostComments(post.id);
       if (result.error) setCommentsError(result.error);
       else {
-        setComments(result.comments);
+        setComments((current) => {
+          const serverIds = new Set(result.comments.map((comment) => comment.id));
+          const localComments = current.filter((comment) => comment.optimistic || comment.localOnly);
+          return [
+            ...result.comments,
+            ...localComments.filter((comment) => !serverIds.has(comment.id)),
+          ];
+        });
         setCommentReactionsAvailable(result.reactionFeaturesAvailable ?? false);
       }
     } catch (actionError) {
@@ -325,8 +490,9 @@ export function PostCard({
 
   async function submitComment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !commentText.trim()) return;
-    const content = commentText.trim();
+    const content = commentDraftRef.current.trim();
+    if (!content) return;
+    commentDraftRef.current = "";
     const optimisticId = `pending-${crypto.randomUUID()}`;
     const optimisticComment: CommentRow = {
       id: optimisticId,
@@ -342,57 +508,59 @@ export function PostCard({
       viewer_reacted: false,
       optimistic: true,
     };
+    recordOptimisticFeedback("feed.comment");
     setComments((current) => [...current, optimisticComment]);
     setVisibleCommentCount((current) => Math.max(current, comments.length + 1));
     setPost((current) => ({ ...current, comment_count: current.comment_count + 1 }));
     setCommentText("");
     setReplyTo(null);
-    setBusy("comment");
     setCommentsError("");
-    let commentSaved = false;
     try {
-      const result = await createComment(post.id, content, optimisticComment.parent_id ?? undefined);
+      const result = await measureClientOperation(
+        "feed",
+        optimisticComment.parent_id ? "reply" : "comment",
+        () => createComment(post.id, content, optimisticComment.parent_id ?? undefined),
+        (response) => Boolean(response.error),
+      );
       if (result.error) {
         setComments((current) => current.filter((comment) => comment.id !== optimisticId));
         setPost((current) => ({ ...current, comment_count: Math.max(0, current.comment_count - 1) }));
         setCommentsError(result.error);
+        if (!commentDraftRef.current) {
+          commentDraftRef.current = content;
+          setCommentText((current) => current || content);
+        }
       } else {
-        commentSaved = true;
         const savedId = result.value;
         if (savedId) {
           setComments((current) => current.map((comment) => (
-            comment.id === optimisticId ? { ...comment, id: savedId, optimistic: false } : comment
+            comment.id === optimisticId
+              ? { ...comment, id: savedId, optimistic: false, localOnly: true }
+              : comment
           )));
-        }
-        try {
-          const refreshed = await getPostComments(post.id);
-          if (refreshed.error) {
-            setCommentsError(refreshed.error);
-          } else {
-            setComments(refreshed.comments);
-            setCommentReactionsAvailable(refreshed.reactionFeaturesAvailable ?? false);
-          }
-        } catch (refreshError) {
-          setCommentsError(refreshError instanceof Error
-            ? refreshError.message
-            : "Your comment was posted, but the conversation could not be refreshed.");
+        } else {
+          setComments((current) => current.map((comment) => (
+            comment.id === optimisticId ? { ...comment, optimistic: false, localOnly: true } : comment
+          )));
         }
       }
     } catch (actionError) {
-      if (!commentSaved) {
-        setComments((current) => current.filter((comment) => comment.id !== optimisticId));
-        setPost((current) => ({ ...current, comment_count: Math.max(0, current.comment_count - 1) }));
+      setComments((current) => current.filter((comment) => comment.id !== optimisticId));
+      setPost((current) => ({ ...current, comment_count: Math.max(0, current.comment_count - 1) }));
+      if (!commentDraftRef.current) {
+        commentDraftRef.current = content;
+        setCommentText((current) => current || content);
       }
       setCommentsError(actionError instanceof Error ? actionError.message : "Your comment could not be posted.");
-    } finally {
-      setBusy("");
     }
   }
 
   async function saveCommentEdit(event: FormEvent<HTMLFormElement>, commentId: string) {
     event.preventDefault();
     if (busy || !commentEditText.trim()) return;
-    const previousComments = comments;
+    const previousContent = comments.find((comment) => comment.id === commentId)?.content;
+    if (previousContent === undefined) return;
+    recordOptimisticFeedback("feed.comment-edit");
     const nextContent = commentEditText.trim();
     setComments((current) => current.map((comment) => (
       comment.id === commentId ? { ...comment, content: nextContent } : comment
@@ -400,13 +568,22 @@ export function PostCard({
     setEditingCommentId(null);
     setBusy("comment-edit");
     try {
-      const result = await editComment(commentId, nextContent);
+      const result = await measureClientOperation(
+        "feed",
+        "comment_edit",
+        () => editComment(commentId, nextContent),
+        (response) => Boolean(response.error),
+      );
       if (result.error) {
-        setComments(previousComments);
+        setComments((current) => current.map((comment) => (
+          comment.id === commentId ? { ...comment, content: previousContent } : comment
+        )));
         setCommentsError(result.error);
       }
     } catch (actionError) {
-      setComments(previousComments);
+      setComments((current) => current.map((comment) => (
+        comment.id === commentId ? { ...comment, content: previousContent } : comment
+      )));
       setCommentsError(actionError instanceof Error ? actionError.message : "Your comment could not be edited.");
     } finally {
       setBusy("");
@@ -428,18 +605,38 @@ export function PostCard({
       }
     }
     const removedCount = previousComments.filter((comment) => removedIds.has(comment.id)).length;
+    recordOptimisticFeedback("feed.comment-delete");
     setComments((current) => current.filter((comment) => !removedIds.has(comment.id)));
     setPost((current) => ({ ...current, comment_count: Math.max(0, current.comment_count - removedCount) }));
     setBusy("comment-delete");
     try {
-      const result = await deleteComment(commentId);
+      const result = await measureClientOperation(
+        "feed",
+        "comment_delete",
+        () => deleteComment(commentId),
+        (response) => Boolean(response.error),
+      );
       if (result.error) {
-        setComments(previousComments);
+        setComments((current) => {
+          const currentById = new Map(current.map((comment) => [comment.id, comment]));
+          const previousIds = new Set(previousComments.map((comment) => comment.id));
+          return [
+            ...previousComments.map((comment) => currentById.get(comment.id) ?? comment),
+            ...current.filter((comment) => !previousIds.has(comment.id)),
+          ];
+        });
         setPost((current) => ({ ...current, comment_count: current.comment_count + removedCount }));
         setCommentsError(result.error);
       }
     } catch (actionError) {
-      setComments(previousComments);
+      setComments((current) => {
+        const currentById = new Map(current.map((comment) => [comment.id, comment]));
+        const previousIds = new Set(previousComments.map((comment) => comment.id));
+        return [
+          ...previousComments.map((comment) => currentById.get(comment.id) ?? comment),
+          ...current.filter((comment) => !previousIds.has(comment.id)),
+        ];
+      });
       setPost((current) => ({ ...current, comment_count: current.comment_count + removedCount }));
       setCommentsError(actionError instanceof Error ? actionError.message : "Your comment could not be deleted.");
     } finally {
@@ -447,45 +644,29 @@ export function PostCard({
     }
   }
 
-  async function toggleCommentLike(commentId: string) {
-    if (busy) return;
-    const previousComments = comments;
-    setComments((current) => current.map((comment) => (
-      comment.id === commentId
-        ? {
-          ...comment,
-          viewer_reacted: !comment.viewer_reacted,
-          reaction_count: Math.max(0, comment.reaction_count + (comment.viewer_reacted ? -1 : 1)),
-        }
-        : comment
-    )));
-    setBusy(`comment-like-${commentId}`);
-    try {
-      const result = await toggleCommentReaction(commentId);
-      if (result.error) {
-        setComments(previousComments);
-        setCommentsError(result.error);
-      }
-    } catch (actionError) {
-      setComments(previousComments);
-      setCommentsError(actionError instanceof Error ? actionError.message : "Your reaction could not be saved.");
-    } finally {
-      setBusy("");
-    }
-  }
-
   async function submitEdit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy === "edit") return;
+    const previousContent = post.content;
+    const nextContent = editText.trim();
+    if (!nextContent || nextContent === previousContent) {
+      setEditOpen(false);
+      return;
+    }
+    setPost((current) => ({ ...current, content: nextContent }));
+    setEditOpen(false);
     setBusy("edit");
     setFeedback("");
     try {
-      const result = await editPost(post.id, editText);
-      if (result.error) setFeedback(result.error);
-      else {
-        setPost((current) => ({ ...current, content: editText.trim() }));
-        setEditOpen(false);
+      const result = await editPost(post.id, nextContent);
+      if (result.error) {
+        setPost((current) => ({ ...current, content: previousContent }));
+        setEditOpen(true);
+        setFeedback(result.error);
       }
     } catch (actionError) {
+      setPost((current) => ({ ...current, content: previousContent }));
+      setEditOpen(true);
       setFeedback(actionError instanceof Error ? actionError.message : "The post could not be updated.");
     } finally {
       setBusy("");
@@ -494,16 +675,19 @@ export function PostCard({
 
   async function removePost() {
     if (busy || !window.confirm("Delete this post? This cannot be undone.")) return;
+    setDeleted(true);
     setBusy("delete");
     setFeedback("");
     try {
       const result = await deletePost(post.id);
-      if (result.success) {
-        setDeleted(true);
-        if (!result.error) onDeleted?.(post.id);
-      }
+      if (result.success) onDeleted?.(post.id);
       if (result.error) setFeedback(result.error);
+      else if (!result.success) {
+        setDeleted(false);
+        setFeedback("The post could not be deleted.");
+      }
     } catch (actionError) {
+      setDeleted(false);
       setFeedback(actionError instanceof Error ? actionError.message : "The post could not be deleted.");
     } finally {
       setBusy("");
@@ -543,31 +727,45 @@ export function PostCard({
 
   async function submitVote(optionId: string) {
     if (busy || post.poll?.options.some((option) => option.voted)) return;
+    const previousPoll = post.poll;
+    if (!previousPoll?.options.some((option) => option.id === optionId)) return;
     setBusy("vote");
     setFeedback("");
+    recordOptimisticFeedback("feed.poll-vote");
+    setPost((current) => ({
+      ...current,
+      poll: current.poll ? {
+        ...current.poll,
+        options: current.poll.options.map((option) => ({
+          ...option,
+          voted: option.id === optionId,
+          vote_count: option.vote_count + (option.id === optionId ? 1 : 0),
+        })),
+      } : null,
+    }));
     try {
-      const result = await voteInPoll(post.id, optionId);
-      if (result.error) setFeedback(result.error);
-      else {
-        setPost((current) => ({
-          ...current,
-          poll: current.poll ? {
-            ...current.poll,
-            options: current.poll.options.map((option) => ({
-              ...option,
-              voted: option.id === optionId,
-              vote_count: option.vote_count
-                + (option.id === optionId ? 1 : 0)
-                - (option.voted && option.id !== optionId ? 1 : 0),
-            })),
-          } : null,
-        }));
+      const result = await measureClientOperation(
+        "feed",
+        "poll_vote",
+        () => voteInPoll(post.id, optionId),
+        (response) => Boolean(response.error),
+      );
+      if (result.error) {
+        setPost((current) => ({ ...current, poll: previousPoll }));
+        setFeedback(result.error);
       }
     } catch (actionError) {
+      setPost((current) => ({ ...current, poll: previousPoll }));
       setFeedback(actionError instanceof Error ? actionError.message : "Your vote could not be recorded.");
     } finally {
       setBusy("");
     }
+  }
+
+  function retryFailedAction() {
+    if (retryableAction === "reaction") reactionMutation.retry();
+    if (retryableAction === "bookmark") bookmarkMutation.retry();
+    if (retryableAction === "repost") repostMutation.retry();
   }
 
   const linkHost = post.link_url ? (() => {
@@ -585,6 +783,11 @@ export function PostCard({
 
   return (
     <article className="feed-post" data-post-type={post.post_type} aria-labelledby={`post-${post.id}-author`}>
+      {reactionSummaryPromise && !reactionSummaryLoaded && (
+        <Suspense fallback={null}>
+          <ReactionSummaryHydrator promise={reactionSummaryPromise} onLoaded={onReactionSummaryLoaded} />
+        </Suspense>
+      )}
       <header className="post-byline">
         <Link className="post-author" href={`/profile/${post.author_username}`}>
           <Avatar name={post.author_full_name} src={post.author_avatar_url} />
@@ -635,7 +838,7 @@ export function PostCard({
 
       {post.media.length > 0 && (
         <div className={`post-media-grid${post.media.length === 1 ? " post-media-single" : ""}`}>
-          {post.media.map((media, index) => (
+          {post.media.map((media, index) => media.signed_url ? (
             <Image
               key={media.id}
               src={media.signed_url}
@@ -645,6 +848,18 @@ export function PostCard({
               unoptimized
               loading={prioritizeMedia && index === 0 ? "eager" : "lazy"}
               fetchPriority={prioritizeMedia && index === 0 ? "high" : "auto"}
+              onLoad={(event) => {
+                if (prioritizeMedia && index === 0) {
+                  void measurePrimaryFeedImageDecode(event.currentTarget);
+                }
+              }}
+            />
+          ) : (
+            <div
+              className="post-media-pending"
+              key={media.id}
+              role="img"
+              aria-label={media.alt_text ?? `Loading image shared by ${post.author_full_name}`}
             />
           ))}
         </div>
@@ -713,7 +928,7 @@ export function PostCard({
             className="post-reaction-summary"
             type="button"
             ref={reactionSummaryButtonRef}
-            onClick={() => setReactionSummaryOpen((open) => !open)}
+            onClick={toggleReactionSummary}
             aria-expanded={reactionSummaryOpen}
             aria-label={`${post.reaction_count} reactions. ${reactionSummaryOpen ? "Hide" : "Show"} reaction breakdown`}
           >
@@ -726,8 +941,12 @@ export function PostCard({
             <span>{post.reaction_count} {post.reaction_count === 1 ? "reaction" : "reactions"}</span>
           </button>
           {reactionSummaryOpen && (
-            <div className="post-reaction-breakdown" id={`reaction-breakdown-${post.id}`} role="group" aria-label="Reaction breakdown">
-              {post.reaction_summary.length > 0
+            <div className="post-reaction-breakdown" id={`reaction-breakdown-${post.id}`} role="group" aria-label="Reaction breakdown" aria-busy={reactionSummaryLoading}>
+              {reactionSummaryLoading ? (
+                <p role="status">Loading reaction details…</p>
+              ) : reactionSummaryError ? (
+                <p role="alert">{reactionSummaryError} <button className="text-button" type="button" onClick={() => void loadReactionSummary()}>Try again</button></p>
+              ) : post.reaction_summary.length > 0
                 ? post.reaction_summary.map((reaction) => {
                   const option = reactions.find((item) => item.type === reaction.reaction_type);
                   return (
@@ -756,17 +975,17 @@ export function PostCard({
       <div className="post-actions">
         <div className="post-reaction-control">
           <button
-            className={`post-action${post.my_reaction ? " post-action-active" : ""}`}
+            className={`post-action${reactionMutation.value ? " post-action-active" : ""}`}
             type="button"
-            disabled={busy === "reaction"}
-            onClick={() => react(getReactionType(post.my_reaction) ?? "like")}
-            aria-label={post.my_reaction ? `Remove ${primaryReaction.label.toLowerCase()} reaction` : "Like post"}
-            aria-pressed={Boolean(post.my_reaction)}
+            aria-busy={reactionMutation.pending || undefined}
+            onClick={() => react(getReactionType(reactionMutation.value) ?? "like")}
+            aria-label={reactionMutation.value ? `Remove ${primaryReaction.label.toLowerCase()} reaction` : "Like post"}
+            aria-pressed={Boolean(reactionMutation.value)}
           >
-            {post.my_reaction
+            {reactionMutation.value
               ? <span className="post-reaction-emoji" aria-hidden="true">{primaryReaction.emoji}</span>
               : <Heart size={16} />}
-            {post.my_reaction === "like" ? "Liked" : post.my_reaction ? primaryReaction.label : "Like"}
+            {reactionMutation.value === "like" ? "Liked" : reactionMutation.value ? primaryReaction.label : "Like"}
           </button>
           <details className="reaction-picker">
             <summary aria-label="Choose a reaction">+</summary>
@@ -777,7 +996,7 @@ export function PostCard({
                   key={type}
                   onClick={() => react(type)}
                   aria-label={label}
-                  aria-pressed={post.my_reaction === type}
+                  aria-pressed={reactionMutation.value === type}
                   title={label}
                 >
                   <span aria-hidden="true">{emoji}</span>
@@ -795,15 +1014,22 @@ export function PostCard({
         >
           <MessageCircle size={16} /> {commentsOpen ? "Hide comments" : "Comment"}
         </button>
-        <button className={`post-action${post.is_reposted ? " post-action-active" : ""}`} type="button" onClick={toggleReposted} disabled={busy === "repost"}>
-          <Repeat2 size={16} /> {post.is_reposted ? "Reposted" : "Repost"}
+        <button className={`post-action${repostMutation.value ? " post-action-active" : ""}`} type="button" onClick={toggleReposted} aria-busy={repostMutation.pending || undefined}>
+          <Repeat2 size={16} /> {repostMutation.value ? "Reposted" : "Repost"}
         </button>
-        <button className={`post-action post-save${post.is_bookmarked ? " post-action-active" : ""}`} type="button" onClick={toggleSaved} disabled={busy === "bookmark"} aria-label={post.is_bookmarked ? "Remove saved post" : "Save post"}>
+        <button className={`post-action post-save${bookmarkMutation.value ? " post-action-active" : ""}`} type="button" onClick={toggleSaved} aria-busy={bookmarkMutation.pending || undefined} aria-label={bookmarkMutation.value ? "Remove saved post" : "Save post"}>
           <Bookmark size={16} />
         </button>
       </div>
 
-      {feedback && <p className="post-feedback" role="status">{feedback}</p>}
+      {feedback && (
+        <p className="post-feedback" role="status">
+          {feedback}
+          {retryableAction && (
+            <button className="text-button" type="button" onClick={retryFailedAction}>Try again</button>
+          )}
+        </p>
+      )}
       {socialMigrationPending && !post.reaction_summary_available && (
         <p className="post-feedback" role="status">
           New reaction options and comment likes are waiting for the social database migration.
@@ -826,7 +1052,9 @@ export function PostCard({
                 <Avatar name={comment.author_full_name} src={comment.author_avatar_url || null} size="small" />
                 <div className="comment-copy">
                   <p className="comment-byline">
-                    <Link href={`/profile/${comment.author_username}`}><strong>{comment.author_full_name}</strong></Link>
+                    {comment.author_username === "you"
+                      ? <strong>{comment.author_full_name}</strong>
+                      : <Link href={`/profile/${comment.author_username}`}><strong>{comment.author_full_name}</strong></Link>}
                     <span>@{comment.author_username}</span>
                     <CommentTimestamp value={comment.created_at} />
                     {comment.optimistic && <span className="comment-pending">Posting…</span>}
@@ -850,17 +1078,19 @@ export function PostCard({
                     <div>{comment.content}</div>
                   )}
                   <div className="comment-actions">
-                    <button
-                      className={`text-button comment-like-button${comment.viewer_reacted ? " comment-like-active" : ""}`}
-                      type="button"
-                      onClick={() => toggleCommentLike(comment.id)}
-                      disabled={busy !== "" || comment.optimistic || !commentReactionsAvailable}
-                      aria-pressed={comment.viewer_reacted}
-                      aria-label={comment.viewer_reacted ? "Unlike comment" : "Like comment"}
-                    >
-                      <Heart size={13} fill={comment.viewer_reacted ? "currentColor" : "none"} />
-                      {comment.reaction_count > 0 && <span>{comment.reaction_count}</span>}
-                    </button>
+                    <CommentReactionControl
+                      commentId={comment.id}
+                      reacted={comment.viewer_reacted}
+                      count={comment.reaction_count}
+                      available={commentReactionsAvailable && !comment.optimistic}
+                      onChange={(value, previous) => setComments((current) => current.map((item) => (
+                        item.id === comment.id ? {
+                          ...item,
+                          viewer_reacted: value,
+                          reaction_count: Math.max(0, item.reaction_count + (value === previous ? 0 : value ? 1 : -1)),
+                        } : item
+                      )))}
+                    />
                     {!comment.parent_id && (
                       <button
                         className="text-button comment-reply-button"
@@ -928,8 +1158,11 @@ export function PostCard({
               </div>
             )}
             <label className="visually-hidden" htmlFor={`comment-${post.id}`}>Add a comment</label>
-            <textarea id={`comment-${post.id}`} value={commentText} onChange={(event) => setCommentText(event.target.value)} maxLength={1200} rows={2} placeholder="Add to the conversation…" />
-            <button className="button button-dark" type="submit" disabled={busy === "comment" || !commentText.trim()}>{busy === "comment" ? "Posting…" : replyTo ? "Reply" : "Comment"}</button>
+            <textarea id={`comment-${post.id}`} value={commentText} onChange={(event) => {
+              commentDraftRef.current = event.target.value;
+              setCommentText(event.target.value);
+            }} maxLength={1200} rows={2} placeholder="Add to the conversation…" />
+            <button className="button button-dark" type="submit" disabled={!commentText.trim()}>{replyTo ? "Reply" : "Comment"}</button>
           </form>
         </section>
       )}

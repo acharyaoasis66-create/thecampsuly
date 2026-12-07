@@ -74,6 +74,9 @@ export function PostComposer({
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const submissionActiveRef = useRef(false);
+  const optimisticMediaUrlsRef = useRef(new Map<string, string[]>());
+  const optimisticMediaTimersRef = useRef(new Set<number>());
   const [isOpen, setIsOpen] = useState(false);
   const [postType, setPostType] = useState<ComposerPostType>("text");
   const [content, setContent] = useState("");
@@ -97,6 +100,14 @@ export function PostComposer({
   }, [isOpen]);
 
   useEffect(() => () => previews.forEach((url) => URL.revokeObjectURL(url)), [previews]);
+  useEffect(() => () => {
+    for (const timer of optimisticMediaTimersRef.current) window.clearTimeout(timer);
+    optimisticMediaTimersRef.current.clear();
+    for (const urls of optimisticMediaUrlsRef.current.values()) {
+      urls.forEach((url) => URL.revokeObjectURL(url));
+    }
+    optimisticMediaUrlsRef.current.clear();
+  }, []);
 
   function openComposer() {
     setError("");
@@ -186,9 +197,36 @@ export function PostComposer({
 
   async function submitPost(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submissionActiveRef.current) return;
+    submissionActiveRef.current = true;
     setError("");
     setPending(true);
     const uploadedPaths: string[] = [];
+    const temporaryId = crypto.randomUUID();
+    const mediaUrls = files.map((file) => URL.createObjectURL(file));
+    optimisticMediaUrlsRef.current.set(temporaryId, mediaUrls);
+    const clearOptimisticMedia = () => {
+      const urls = optimisticMediaUrlsRef.current.get(temporaryId) ?? [];
+      urls.forEach((url) => URL.revokeObjectURL(url));
+      optimisticMediaUrlsRef.current.delete(temporaryId);
+    };
+    const rejectOptimisticPost = () => {
+      window.dispatchEvent(new CustomEvent("campusly:post-failed", { detail: { temporaryId } }));
+      clearOptimisticMedia();
+    };
+    window.dispatchEvent(new CustomEvent("campusly:post-pending", {
+      detail: {
+        temporaryId,
+        authorId: userId,
+        content: content.trim(),
+        postType,
+        mediaUrls,
+        linkUrl: postType === "link" ? linkUrl.trim() : "",
+        pollOptions: postType === "poll" ? pollOptions.map((option) => option.trim()).filter(Boolean) : [],
+        audience,
+        status: "publishing",
+      },
+    }));
 
     try {
       const supabase = createClient();
@@ -200,6 +238,7 @@ export function PostComposer({
           .upload(path, file, { contentType: file.type, upsert: false });
         if (uploadError) {
           setError(`Could not upload ${file.name}: ${uploadError.message}${await removeUploaded(uploadedPaths)}`);
+          rejectOptimisticPost();
           setPending(false);
           return;
         }
@@ -216,10 +255,19 @@ export function PostComposer({
       });
       if (result.error) {
         setError(`${result.error}${await removeUploaded(uploadedPaths)}`);
+        rejectOptimisticPost();
         setPending(false);
         return;
       }
 
+      window.dispatchEvent(new CustomEvent("campusly:post-confirmed", {
+        detail: { temporaryId, persistedId: result.value ?? undefined },
+      }));
+      const timer = window.setTimeout(() => {
+        optimisticMediaTimersRef.current.delete(timer);
+        clearOptimisticMedia();
+      }, 30_000);
+      optimisticMediaTimersRef.current.add(timer);
       setContent("");
       setLinkUrl("");
       setFiles([]);
@@ -241,7 +289,9 @@ export function PostComposer({
     } catch (submissionError) {
       const message = submissionError instanceof Error ? submissionError.message : "Something went wrong while publishing.";
       setError(`${message}${await removeUploaded(uploadedPaths)}`);
+      rejectOptimisticPost();
     } finally {
+      submissionActiveRef.current = false;
       setPending(false);
     }
   }

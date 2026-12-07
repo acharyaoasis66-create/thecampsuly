@@ -1,87 +1,122 @@
+import { Suspense } from "react";
 import { ArrowDownRight, MessageCircle, Search, UsersRound } from "lucide-react";
 import { AppShell } from "@/app/components/app-shell";
 import { MigrationNotice } from "@/app/components/migration-notice";
-import { MessagesInboxLive } from "@/app/components/messages-inbox-live";
+import { MessagesInboxLive, type InboxConversation } from "@/app/components/messages-inbox-live";
 import { createGroupMessage, startDirectMessage } from "@/app/ecosystem-actions";
 import { getAuthenticatedAppContext } from "@/lib/supabase/authenticated-app-context";
 import { isMigrationMissing } from "@/lib/supabase/migration-status";
+import { measureServerOperation } from "@/lib/performance/server";
 
-export interface MessagesPageProps {
-  searchParams: Promise<{ q?: string; error?: string }>;
-}
+type AuthenticatedContext = Awaited<ReturnType<typeof getAuthenticatedAppContext>>;
 
-export default async function MessagesPage({ searchParams }: MessagesPageProps) {
-  const params = await searchParams;
-  const { supabase, user, profile } = await getAuthenticatedAppContext();
-  const membershipsResult = await supabase
-    .from("conversation_members")
-    .select("conversation_id, is_pinned, last_read_at")
-    .eq("user_id", user.id)
-    .order("is_pinned", { ascending: false });
-
-  const query = (params.q ?? "").trim().slice(0, 100);
+async function InboxConversations({
+  supabase,
+  userId,
+  query,
+}: {
+  supabase: AuthenticatedContext["supabase"];
+  userId: string;
+  query: string;
+}) {
+  const membershipsResult = await measureServerOperation(
+    "messages-inbox",
+    "memberships.current_user",
+    "sequential",
+    () => supabase
+      .from("conversation_members")
+      .select("conversation_id, is_pinned, last_read_at")
+      .eq("user_id", userId)
+      .order("is_pinned", { ascending: false }),
+    (result) => Boolean(result.error),
+  );
   if (isMigrationMissing(membershipsResult.error)) {
-    return (
-      <AppShell profile={profile} active="messages">
-        <MigrationNotice migration="20261202173000_messaging.sql" moduleName="Messaging" />
-      </AppShell>
-    );
+    return <MigrationNotice migration="20261202173000_messaging.sql" moduleName="Messaging" />;
   }
   if (membershipsResult.error) throw new Error(`Could not load your inbox: ${membershipsResult.error.message}`);
   const conversationIds = membershipsResult.data.map((membership) => membership.conversation_id);
 
-  const [conversationsResult, participantsResult, messagesResult, unreadResult] = conversationIds.length
-    ? await Promise.all([
-      supabase.from("conversations")
-        .select("id, conversation_type, title, updated_at")
-        .in("id", conversationIds)
-        .order("updated_at", { ascending: false }),
-      supabase.from("conversation_members")
-        .select("conversation_id, user_id, last_read_at")
-        .in("conversation_id", conversationIds),
-      supabase.from("messages")
-        .select("id, conversation_id, sender_id, content, created_at")
-        .in("conversation_id", conversationIds)
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: false })
-        .limit(200),
-      supabase.rpc("get_unread_message_counts"),
-    ])
-    : [
-      { data: [], error: null },
-      { data: [], error: null },
-      { data: [], error: null },
-      { data: [], error: null },
-    ];
-  if (conversationsResult.error) throw new Error(`Could not load conversations: ${conversationsResult.error.message}`);
-  if (participantsResult.error) throw new Error(`Could not load conversation members: ${participantsResult.error.message}`);
-  if (messagesResult.error) throw new Error(`Could not load recent messages: ${messagesResult.error.message}`);
-  if (unreadResult.error) throw new Error(`Could not load unread message counts: ${unreadResult.error.message}`);
+  if (conversationIds.length === 0) {
+    return (
+      <section className="ecosystem-section inbox-section">
+        <div className="ecosystem-section-heading"><h2>Recent conversations</h2><span>0</span></div>
+        <MessagesInboxLive initialConversations={[]} currentUserId={userId} query={query} />
+      </section>
+    );
+  }
 
-  const participantIds = [...new Set((participantsResult.data ?? []).map((member) => member.user_id))];
-  const profilesResult = participantIds.length
-    ? await supabase.from("profiles").select("id, username, full_name, avatar_url").in("id", participantIds)
-    : { data: [], error: null };
+  const conversationsPromise = measureServerOperation(
+    "messages-inbox",
+    "conversations.list",
+    "parallel",
+    () => supabase.from("conversations")
+      .select("id, conversation_type, title, updated_at")
+      .in("id", conversationIds)
+      .order("updated_at", { ascending: false }),
+    (result) => Boolean(result.error),
+  );
+  const participantsPromise = measureServerOperation(
+    "messages-inbox",
+    "memberships.participants",
+    "parallel",
+    () => supabase.from("conversation_members")
+      .select("conversation_id, user_id, last_read_at")
+      .in("conversation_id", conversationIds),
+    (result) => Boolean(result.error),
+  );
+  const messagesPromise = measureServerOperation(
+    "messages-inbox",
+    "messages.latest_previews",
+    "parallel",
+    () => supabase.from("messages")
+      .select("id, conversation_id, sender_id, content, created_at")
+      .in("conversation_id", conversationIds)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(200),
+    (result) => Boolean(result.error),
+  );
+
+  const participantsResult = await participantsPromise;
+  if (participantsResult.error) throw new Error(`Could not load conversation members: ${participantsResult.error.message}`);
+  const participantIds = [...new Set(participantsResult.data.map((member) => member.user_id))];
+  const profilesPromise = participantIds.length
+    ? measureServerOperation(
+      "messages-inbox",
+      "profiles.participants",
+      "parallel",
+      () => supabase.from("profiles").select("id, username, full_name, avatar_url").in("id", participantIds),
+      (result) => Boolean(result.error),
+    )
+    : Promise.resolve({ data: [], error: null });
+
+  const [conversationsResult, messagesResult, profilesResult] = await Promise.all([
+    conversationsPromise,
+    messagesPromise,
+    profilesPromise,
+  ]);
+  if (conversationsResult.error) throw new Error(`Could not load conversations: ${conversationsResult.error.message}`);
+  if (messagesResult.error) throw new Error(`Could not load recent messages: ${messagesResult.error.message}`);
   if (profilesResult.error) throw new Error(`Could not load conversation profiles: ${profilesResult.error.message}`);
+
   const profilesById = new Map((profilesResult.data ?? []).map((item) => [item.id, item]));
   const membershipById = new Map(membershipsResult.data.map((item) => [item.conversation_id, item]));
-  const unreadById = new Map((unreadResult.data ?? []).map((item) => [item.conversation_id, item.unread_count]));
   const membersByConversation = new Map<string, typeof participantsResult.data>();
-  for (const member of participantsResult.data ?? []) {
+  for (const member of participantsResult.data) {
     const current = membersByConversation.get(member.conversation_id) ?? [];
     current.push(member);
     membersByConversation.set(member.conversation_id, current);
   }
   const lastMessageByConversation = new Map<string, NonNullable<typeof messagesResult.data>[number]>();
-  for (const message of messagesResult.data ?? []) {
+  for (const message of messagesResult.data) {
     if (!lastMessageByConversation.has(message.conversation_id)) {
       lastMessageByConversation.set(message.conversation_id, message);
     }
   }
 
-  const conversations = (conversationsResult.data ?? []).map((conversation) => {
+  const conversations: InboxConversation[] = conversationsResult.data.map((conversation) => {
     const members = membersByConversation.get(conversation.id) ?? [];
-    const otherMembers = members.filter((member) => member.user_id !== user.id);
+    const otherMembers = members.filter((member) => member.user_id !== userId);
     const name = conversation.conversation_type === "group"
       ? conversation.title ?? "Group conversation"
       : otherMembers.map((member) => profilesById.get(member.user_id)?.full_name).filter(Boolean).join(", ") || "Student conversation";
@@ -99,7 +134,7 @@ export default async function MessagesPage({ searchParams }: MessagesPageProps) 
       lastMessage,
       pinned: membershipById.get(conversation.id)?.is_pinned ?? false,
       lastReadAt: membershipById.get(conversation.id)?.last_read_at ?? null,
-      unreadCount: unreadById.get(conversation.id) ?? 0,
+      unreadCount: 0,
     };
   }).filter((conversation) => {
     if (!query) return true;
@@ -109,6 +144,29 @@ export default async function MessagesPage({ searchParams }: MessagesPageProps) 
     || (right.lastMessage?.created_at ?? right.updated_at).localeCompare(left.lastMessage?.created_at ?? left.updated_at)
     || (right.lastMessage?.id ?? "").localeCompare(left.lastMessage?.id ?? ""));
 
+  return (
+    <section className="ecosystem-section inbox-section">
+      <div className="ecosystem-section-heading"><h2>Recent conversations</h2><span>{conversations.length}</span></div>
+      <MessagesInboxLive
+        key={conversations.map((conversation) =>
+          `${conversation.id}:${conversation.pinned}:${conversation.lastMessage?.id ?? ""}`,
+        ).join("|")}
+        initialConversations={conversations}
+        currentUserId={userId}
+        query={query}
+      />
+    </section>
+  );
+}
+
+export interface MessagesPageProps {
+  searchParams: Promise<{ q?: string; error?: string }>;
+}
+
+export default async function MessagesPage({ searchParams }: MessagesPageProps) {
+  const params = await searchParams;
+  const { supabase, user, profile } = await getAuthenticatedAppContext();
+  const query = (params.q ?? "").trim().slice(0, 100);
   const context = (
     <div className="context-note">
       <p className="eyebrow">PRIVATE BY DEFAULT</p>
@@ -173,17 +231,9 @@ export default async function MessagesPage({ searchParams }: MessagesPageProps) 
         </details>
       </section>
 
-      <section className="ecosystem-section inbox-section">
-        <div className="ecosystem-section-heading"><h2>Recent conversations</h2><span>{conversations.length}</span></div>
-        <MessagesInboxLive
-          key={conversations.map((conversation) =>
-            `${conversation.id}:${conversation.pinned}:${conversation.lastMessage?.id ?? ""}:${conversation.unreadCount}`,
-          ).join("|")}
-          initialConversations={conversations}
-          currentUserId={user.id}
-          query={query}
-        />
-      </section>
+      <Suspense fallback={<section className="ecosystem-section inbox-section" aria-busy="true"><div className="ecosystem-section-heading"><h2>Recent conversations</h2></div><p className="visually-hidden" role="status">Loading conversations</p></section>}>
+        <InboxConversations supabase={supabase} userId={user.id} query={query} />
+      </Suspense>
     </AppShell>
   );
 }

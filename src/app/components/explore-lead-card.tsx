@@ -1,11 +1,14 @@
+import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import type { FeedPost } from "@/lib/social/data";
+import type { FeedMediaLoad, FeedPost } from "@/lib/social/data";
 import { Avatar } from "./avatar";
+import { ExploreLeadMedia } from "./explore-lead-media";
 
 export interface ExploreLeadCardProps {
   readonly post: FeedPost;
+  readonly mediaPromise?: Promise<FeedMediaLoad>;
 }
 
 const postLabels: Record<string, string> = {
@@ -18,13 +21,13 @@ const postLabels: Record<string, string> = {
   text: "STUDENT NOTE",
 };
 
-export function ExploreLeadCard({ post }: ExploreLeadCardProps) {
+export function ExploreLeadCard({ post, mediaPromise }: ExploreLeadCardProps) {
   const label = postLabels[post.post_type] ?? "STUDENT NOTE";
   const excerpt = post.content.trim();
 
   return (
     <article className="explore-lead">
-      {post.media[0] && (
+      {post.media[0] && post.media[0].signed_url && (
         <Link className="explore-lead-media" href={`/post/${post.id}`} aria-label={`Open ${label.toLowerCase()} by @${post.author_username}`}>
           <Image
             src={post.media[0].signed_url}
@@ -36,6 +39,16 @@ export function ExploreLeadCard({ post }: ExploreLeadCardProps) {
             fetchPriority="high"
           />
         </Link>
+      )}
+      {post.media[0] && !post.media[0].signed_url && mediaPromise && (
+        <Suspense fallback={<div className="explore-lead-media" aria-busy="true" />}>
+          <ExploreLeadMedia
+            promise={mediaPromise}
+            storagePath={post.media[0].storage_path}
+            postId={post.id}
+            alt={post.media[0].alt_text ?? ""}
+          />
+        </Suspense>
       )}
       <div className="explore-lead-copy">
         <div className="explore-lead-byline">

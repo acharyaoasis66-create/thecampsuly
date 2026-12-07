@@ -6,6 +6,11 @@ import Link from "next/link";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/browser";
 import { Avatar } from "@/app/components/avatar";
+import {
+  measureClientOperation,
+  recordOptimisticFeedback,
+  recordRouteContentStage,
+} from "./performance-metrics";
 
 type Message = {
   id: string;
@@ -32,6 +37,14 @@ function mergeMessages(current: Message[], incoming: Message[]) {
 }
 
 function measureMessagingStage(stage: string, durationMs: number, details?: string) {
+  performance.measure(`campusly:messages:${stage}`, {
+    start: Math.max(0, performance.now() - durationMs),
+    end: performance.now(),
+    detail: {
+      durationMs: Math.round(durationMs * 100) / 100,
+      details,
+    },
+  });
   if (process.env.NODE_ENV === "development") {
     console.debug(`[messaging:${stage}] ${durationMs.toFixed(1)}ms${details ? ` (${details})` : ""}`);
   }
@@ -87,6 +100,11 @@ export function MessagesThread({
   const typingStopTimerRef = useRef<number | null>(null);
   const typingActiveRef = useRef(false);
 
+  useEffect(() => {
+    recordRouteContentStage("message-thread", "first-content", "message-history");
+    recordRouteContentStage("message-thread", "primary-complete", "message-history");
+  }, [conversationId, initialMessages.length]);
+
   const updateMessages = useCallback((update: (current: Message[]) => Message[]) => {
     const next = update(messagesRef.current);
     messagesRef.current = next;
@@ -122,12 +140,22 @@ export function MessagesThread({
     const markRead = async () => {
       try {
         const [membershipResult, notificationResult] = await Promise.all([
-          client
-            .from("conversation_members")
-            .update({ last_read_at: new Date().toISOString() })
-            .eq("conversation_id", conversationId)
-            .eq("user_id", currentUserId),
-          client.rpc("mark_conversation_messages_read", { p_conversation_id: conversationId }),
+          measureClientOperation(
+            "message-thread",
+            "mark_last_read",
+            () => client
+              .from("conversation_members")
+              .update({ last_read_at: new Date().toISOString() })
+              .eq("conversation_id", conversationId)
+              .eq("user_id", currentUserId),
+            (result) => Boolean(result.error),
+          ),
+          measureClientOperation(
+            "message-thread",
+            "mark_notifications_read",
+            () => client.rpc("mark_conversation_messages_read", { p_conversation_id: conversationId }),
+            (result) => Boolean(result.error),
+          ),
         ]);
         if (active && membershipResult.error) {
           setError(`Could not update read status: ${membershipResult.error.message}`);
@@ -163,10 +191,15 @@ export function MessagesThread({
                 `created_at.gt.${cursor.created_at},and(created_at.eq.${cursor.created_at},id.gt.${cursor.id})`,
               );
             }
-            const { data, error: fetchError } = await query
-              .order("created_at", { ascending: Boolean(cursor) })
-              .order("id", { ascending: Boolean(cursor) })
-              .limit(100);
+            const { data, error: fetchError } = await measureClientOperation(
+              "message-thread",
+              "sync_messages",
+              () => query
+                .order("created_at", { ascending: Boolean(cursor) })
+                .order("id", { ascending: Boolean(cursor) })
+                .limit(100),
+              (result) => Boolean(result.error),
+            );
             if (!active) return;
             if (fetchError) {
               setSyncError(`Could not sync new messages: ${fetchError.message}`);
@@ -367,14 +400,19 @@ export function MessagesThread({
     setLoadingOlder(true);
     setSyncError("");
     try {
-      const { data, error: fetchError } = await createClient()
-        .from("messages")
-        .select("id, conversation_id, sender_id, content, created_at")
-        .eq("conversation_id", conversationId)
-        .or(`created_at.lt.${oldestMessage.created_at},and(created_at.eq.${oldestMessage.created_at},id.lt.${oldestMessage.id})`)
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: false })
-        .limit(100);
+      const { data, error: fetchError } = await measureClientOperation(
+        "message-thread",
+        "load_older_messages",
+        () => createClient()
+          .from("messages")
+          .select("id, conversation_id, sender_id, content, created_at")
+          .eq("conversation_id", conversationId)
+          .or(`created_at.lt.${oldestMessage.created_at},and(created_at.eq.${oldestMessage.created_at},id.lt.${oldestMessage.id})`)
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false })
+          .limit(100),
+        (result) => Boolean(result.error),
+      );
       if (fetchError) throw new Error(`Could not load earlier messages: ${fetchError.message}`);
       const olderMessages = [...(data ?? [])].reverse();
       updateMessages((current) => mergeMessages(current, olderMessages));
@@ -399,24 +437,34 @@ export function MessagesThread({
     const sendStartedAt = getMessagingTime();
     try {
       const client = createClient();
-      const { data, error: insertError } = await client
-        .from("messages")
-        .insert({
-          id: message.id,
-          conversation_id: targetConversationId,
-          sender_id: currentUserId,
-          content: message.content,
-        })
-        .select("id, conversation_id, sender_id, content, created_at")
-        .single();
+      const { data, error: insertError } = await measureClientOperation(
+        "messages",
+        "send_insert",
+        () => client
+          .from("messages")
+          .insert({
+            id: message.id,
+            conversation_id: targetConversationId,
+            sender_id: currentUserId,
+            content: message.content,
+          })
+          .select("id, conversation_id, sender_id, content, created_at")
+          .single(),
+        (result) => Boolean(result.error),
+      );
       let persisted = data;
       if (insertError) {
-        const { data: existingMessage, error: lookupError } = await client
-          .from("messages")
-          .select("id, conversation_id, sender_id, content, created_at")
-          .eq("id", message.id)
-          .eq("conversation_id", targetConversationId)
-          .maybeSingle();
+        const { data: existingMessage, error: lookupError } = await measureClientOperation(
+          "messages",
+          "send_reconcile_lookup",
+          () => client
+            .from("messages")
+            .select("id, conversation_id, sender_id, content, created_at")
+            .eq("id", message.id)
+            .eq("conversation_id", targetConversationId)
+            .maybeSingle(),
+          (result) => Boolean(result.error),
+        );
         if (lookupError || !existingMessage) {
           throw new Error(`Could not send this message: ${insertError.message}`);
         }
@@ -463,6 +511,7 @@ export function MessagesThread({
     if (typingActiveRef.current) broadcastTyping(false);
     if (typingStopTimerRef.current) window.clearTimeout(typingStopTimerRef.current);
     updateMessages((current) => mergeMessages(current, [optimisticMessage]));
+    recordOptimisticFeedback("messages.send");
     setContent("");
     if (textareaRef.current) textareaRef.current.style.height = "auto";
     requestAnimationFrame(() => requestAnimationFrame(() =>

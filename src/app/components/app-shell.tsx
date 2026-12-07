@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { createContext, useContext, useEffect, useMemo, useState, type FormEvent as ReactFormEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type FormEvent as ReactFormEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import {
   Compass,
   GraduationCap,
@@ -19,6 +19,13 @@ import { signOut } from "../actions";
 import { Avatar } from "./avatar";
 import { CampuslyBuddy } from "./campusly-buddy";
 import { PostComposer } from "./post-composer";
+import {
+  beginRouteNavigation,
+  cancelRouteNavigation,
+  completeRouteContent,
+  observeClientPerformance,
+  recordCachedRouteShown,
+} from "./performance-metrics";
 import { ThemeToggle } from "./theme-toggle";
 
 type ActivePage = "home" | "explore" | "communities" | "study" | "opportunities" | "messages" | "notifications" | "profile" | null;
@@ -41,13 +48,32 @@ export interface AppShellProps {
 
 type ShellContextEntry = {
   token: object;
-  pathname: string;
+  href: string;
+  node: ReactNode;
+};
+
+type CachedRouteNode = {
+  fromHref: string;
+  href: string;
+  node: ReactNode;
+  userId: string;
+};
+
+type CachedRouteEntry = {
+  expiresAt: number;
   node: ReactNode;
 };
 
 type ShellOutlet = {
-  register: (node: ReactNode | null, pathname: string) => () => void;
+  register: (node: ReactNode | null, href: string) => () => void;
 };
+
+function routeHref(pathname: string, search: string) {
+  const params = new URLSearchParams(search);
+  params.sort();
+  const query = params.toString();
+  return `${pathname}${query ? `?${query}` : ""}`;
+}
 
 const ShellOutletContext = createContext<ShellOutlet | null>(null);
 
@@ -78,38 +104,6 @@ function getNavigationLabel(pathname: string) {
   } as Record<string, string>)[section ?? ""] ?? "page";
 }
 
-function NavigationLoadingPreview() {
-  return (
-    <section className="route-loading navigation-route-loading" aria-hidden="true">
-      <header className="route-loading-heading">
-        <div className="route-loading-title">
-          <span className="loading-placeholder route-loading-kicker" />
-          <span className="loading-placeholder route-loading-headline" />
-        </div>
-        <span className="loading-placeholder route-loading-meta" />
-      </header>
-      <div className="route-loading-tabs">
-        <span className="loading-placeholder" />
-        <span className="loading-placeholder" />
-        <span className="loading-placeholder" />
-      </div>
-      <div className="route-loading-posts">
-        {[0, 1, 2].map((item) => (
-          <article className="route-loading-post" key={item}>
-            <span className="loading-placeholder route-loading-avatar" />
-            <div className="route-loading-copy">
-              <span className="loading-placeholder route-loading-author" />
-              <span className="loading-placeholder route-loading-line" />
-              <span className="loading-placeholder route-loading-line route-loading-line-short" />
-              <span className="loading-placeholder route-loading-actions" />
-            </div>
-          </article>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 export function AppShell({
   profile,
   children,
@@ -119,20 +113,32 @@ export function AppShell({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const search = searchParams.toString();
-  const currentHref = `${pathname}${search ? `?${search}` : ""}`;
+  const currentHref = routeHref(pathname, search);
   const [contextEntry, setContextEntry] = useState<ShellContextEntry | null>(null);
   const [pendingRoute, setPendingRoute] = useState<{ href: string; label: string } | null>(null);
+  const [instantRoute, setInstantRoute] = useState<CachedRouteNode | null>(null);
+  const routeCacheRef = useRef<{ userId: string; entries: Map<string, CachedRouteEntry> }>({
+    userId: profile.id,
+    entries: new Map(),
+  });
   const outlet = useMemo<ShellOutlet>(() => ({
-    register(node, route) {
+    register(node, href) {
       if (!node) return () => undefined;
       const token = {};
-      setContextEntry({ token, pathname: route, node });
+      setContextEntry({ token, href, node });
       return () => setContextEntry((current) => current?.token === token ? null : current);
     },
   }), []);
   const active = getActivePage(pathname, profile.username);
-  const activeContext = contextEntry?.pathname === pathname ? contextEntry.node : null;
+  const cachedRouteActive = instantRoute?.userId === profile.id
+    && pendingRoute?.href === instantRoute.href
+    && (
+      currentHref === instantRoute.fromHref
+      || (currentHref === instantRoute.href && contextEntry?.href !== currentHref)
+    );
+  const activeContext = !cachedRouteActive && contextEntry?.href === currentHref ? contextEntry.node : null;
   const activePendingRoute = pendingRoute?.href === currentHref ? null : pendingRoute;
+  const navigationPending = Boolean(activePendingRoute || cachedRouteActive);
   const pendingActive = activePendingRoute ? getActivePage(activePendingRoute.href, profile.username) : null;
   const visibleActive = pendingActive ?? active;
   const handleNavigation = (event: ReactMouseEvent<HTMLElement>) => {
@@ -141,8 +147,21 @@ export function AppShell({
     const anchor = event.target.closest("a[href]");
     if (!(anchor instanceof HTMLAnchorElement) || anchor.target || anchor.hasAttribute("download")) return;
     const destination = new URL(anchor.href);
-    const destinationHref = `${destination.pathname}${destination.search}`;
+    const destinationHref = routeHref(destination.pathname, destination.search);
     if (destination.origin !== window.location.origin || destinationHref === currentHref) return;
+    beginRouteNavigation(destination.pathname, destination.search);
+    if (routeCacheRef.current.userId !== profile.id) {
+      routeCacheRef.current = { userId: profile.id, entries: new Map() };
+    }
+    const cachedEntry = routeCacheRef.current.entries.get(destinationHref);
+    if (cachedEntry && cachedEntry.expiresAt <= Date.now()) {
+      routeCacheRef.current.entries.delete(destinationHref);
+    }
+    const cachedNode = cachedEntry && cachedEntry.expiresAt > Date.now() ? cachedEntry.node : null;
+    setInstantRoute(cachedNode
+      ? { fromHref: currentHref, href: destinationHref, node: cachedNode, userId: profile.id }
+      : null);
+    if (cachedNode) recordCachedRouteShown(destination.pathname, destination.search);
     setPendingRoute({
       href: destinationHref,
       label: getNavigationLabel(destination.pathname),
@@ -159,7 +178,7 @@ export function AppShell({
       if (typeof value === "string") query.append(key, value);
     });
     const queryString = query.toString();
-    const destinationHref = `${destination.pathname}${queryString ? `?${queryString}` : ""}`;
+    const destinationHref = routeHref(destination.pathname, queryString);
     if (destinationHref === currentHref) return;
     setPendingRoute({
       href: destinationHref,
@@ -168,15 +187,53 @@ export function AppShell({
   };
 
   useEffect(() => {
-    if (!activePendingRoute) return;
-    const timeout = window.setTimeout(() => setPendingRoute(null), 8000);
+    let cache = routeCacheRef.current;
+    if (cache.userId !== profile.id) cache = { userId: profile.id, entries: new Map() };
+    if (contextEntry?.href !== currentHref) {
+      routeCacheRef.current = cache;
+      return;
+    }
+    cache.entries.delete(currentHref);
+    cache.entries.set(currentHref, { node: children, expiresAt: Date.now() + 5 * 60_000 });
+    while (cache.entries.size > 6) {
+      const oldest = cache.entries.keys().next().value;
+      if (oldest === undefined) break;
+      cache.entries.delete(oldest);
+    }
+    routeCacheRef.current = cache;
+  }, [children, contextEntry, currentHref, profile.id]);
+
+  useEffect(() => {
+    if (!navigationPending) return;
+    const timeout = window.setTimeout(() => {
+      cancelRouteNavigation();
+      setPendingRoute(null);
+      setInstantRoute(null);
+    }, 8000);
     return () => window.clearTimeout(timeout);
-  }, [activePendingRoute]);
+  }, [navigationPending]);
+
+  useEffect(() => {
+    const clearPendingNavigation = () => {
+      cancelRouteNavigation();
+      setPendingRoute(null);
+      setInstantRoute(null);
+    };
+    window.addEventListener("popstate", clearPendingNavigation);
+    return () => window.removeEventListener("popstate", clearPendingNavigation);
+  }, []);
 
   useEffect(() => {
     if (!nestedOutlet) return;
-    return nestedOutlet.register(context ?? null, pathname);
-  }, [context, nestedOutlet, pathname]);
+    const unregister = nestedOutlet.register(context ?? null, currentHref);
+    completeRouteContent(pathname, search);
+    return unregister;
+  }, [context, currentHref, nestedOutlet, pathname, search]);
+
+  useEffect(() => {
+    if (nestedOutlet) return;
+    return observeClientPerformance();
+  }, [nestedOutlet]);
 
   if (nestedOutlet) return <>{children}</>;
 
@@ -190,12 +247,16 @@ export function AppShell({
     { label: "Notifications", href: "/notifications", icon: Bell, key: "notifications" as const },
     { label: "Profile", href: `/profile/${profile.username}`, icon: UserRound, key: "profile" as const },
   ];
+  const visibleChildren = cachedRouteActive ? instantRoute.node : children;
+  const visiblePathname = cachedRouteActive
+    ? instantRoute.href.split("?")[0] ?? pathname
+    : pathname;
 
   return (
     <ShellOutletContext.Provider value={outlet}>
       <main
         className="app-shell"
-        data-page={pathname}
+        data-page={visiblePathname}
         data-route={pathname.startsWith("/messages/")
           ? "message-thread"
           : pathname === "/messages" ? "messages-inbox" : undefined}
@@ -212,6 +273,7 @@ export function AppShell({
                 className={`nav-item${visibleActive === key ? " nav-active" : ""}${pendingActive === key ? " nav-pending" : ""}`}
                 href={href}
                 key={label}
+                prefetch={key === "home" || key === "explore" || key === "messages" || key === "notifications" || key === "profile"}
                 aria-current={visibleActive === key ? "page" : undefined}
               >
                 <Icon size={18} strokeWidth={1.8} /><span>{label}</span>
@@ -230,7 +292,7 @@ export function AppShell({
             </form>
           </div>
         </aside>
-        <CampuslyBuddy pathname={pathname} key={pathname} />
+        <CampuslyBuddy pathname={pathname} />
         <section className="feed-column">
           <header className="mobile-app-header">
             <Link className="mobile-search" href="/explore" aria-label="Search students and posts">
@@ -247,8 +309,8 @@ export function AppShell({
               <button className="quiet-button" type="submit"><LogOut size={16} /> Log out</button>
             </form>
           </header>
-          <div className="campusly-page-stage" key={pathname} aria-busy={activePendingRoute ? true : undefined}>
-            {activePendingRoute ? <NavigationLoadingPreview /> : children}
+          <div className="campusly-page-stage" key={visiblePathname}>
+            {visibleChildren}
           </div>
         </section>
         <aside className="context-rail">
