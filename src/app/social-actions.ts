@@ -346,8 +346,8 @@ export async function setPostReaction(
   }
   const { supabase, user, error } = await getAuthenticatedClient();
   if (error) return { error };
-  const result = reaction === null
-    ? await measureServerOperation(
+  if (reaction === null) {
+    const { error: saveError } = await measureServerOperation(
       "social-action",
       "reaction.set_none",
       "sequential",
@@ -355,18 +355,41 @@ export async function setPostReaction(
         .eq("post_id", postId)
         .eq("user_id", user.id),
       (response) => Boolean(response.error),
-    )
-    : await measureServerOperation(
-      "social-action",
-      "reaction.set_value",
-      "sequential",
-      () => supabase.from("post_reactions").upsert(
-        { post_id: postId, user_id: user.id, reaction_type: reaction },
-        { onConflict: "post_id,user_id" },
-      ),
-      (response) => Boolean(response.error),
     );
-  if (result.error) return { error: `Could not save your reaction: ${result.error.message}` };
+    if (saveError) return { error: `Could not save your reaction: ${saveError.message}` };
+    return { success: true, value: null };
+  }
+
+  const { data: current, error: readError } = await measureServerOperation(
+    "social-action",
+    "reaction.read_state",
+    "sequential",
+    () => supabase
+      .from("post_reactions")
+      .select("reaction_type")
+      .eq("post_id", postId)
+      .eq("user_id", user.id)
+      .maybeSingle(),
+    (result) => Boolean(result.error),
+  );
+  if (readError) return { error: `Could not read your reaction: ${readError.message}` };
+
+  const { error: saveError } = await measureServerOperation(
+    "social-action",
+    current ? "reaction.update" : "reaction.insert",
+    "sequential",
+    () => current
+      ? supabase
+        .from("post_reactions")
+        .update({ reaction_type: reaction })
+        .eq("post_id", postId)
+        .eq("user_id", user.id)
+      : supabase
+        .from("post_reactions")
+        .insert({ post_id: postId, user_id: user.id, reaction_type: reaction }),
+    (result) => Boolean(result.error),
+  );
+  if (saveError) return { error: `Could not save your reaction: ${saveError.message}` };
   return { success: true, value: reaction };
 }
 
